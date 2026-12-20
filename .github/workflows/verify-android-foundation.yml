@@ -1,0 +1,91 @@
+name: Verify Android mainline foundation
+
+on:
+  push:
+    branches:
+      - android/mainline-foundation
+    paths:
+      - android/**
+      - docs/ENGINE_SOURCE.md
+      - engine/speed-dreams-code/**
+      - .github/workflows/verify-android-foundation.yml
+  pull_request:
+    branches:
+      - main
+    paths:
+      - android/**
+      - docs/ENGINE_SOURCE.md
+      - engine/speed-dreams-code/**
+      - .github/workflows/verify-android-foundation.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-foundation-arm64:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the mainline integration
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Validate patcher syntax
+        run: python -m py_compile android/patch-engine.py
+
+      - name: Apply Android patches to the vendored engine
+        run: python android/patch-engine.py engine/speed-dreams-code
+
+      - name: Verify GL4ES initializer and optional texture gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_file="engine/speed-dreams-code/src/libs/tgfclient/guiscreen.cpp"
+          texture_file="engine/speed-dreams-code/src/modules/graphic/ssggraph/grmain.cpp"
+          grep -q 'static void GfScrInitGL4ES()' "$source_file"
+          grep -q 'GfScrInitGL4ES();' "$source_file"
+          if grep -q 'gfScrInitGL4ES();' "$source_file"; then
+            echo "Incorrectly cased GL4ES initializer call remains." >&2
+            exit 1
+          fi
+          grep -q 'SD_ENHANCED_TRACK_MATERIALS' "$texture_file"
+
+      - name: Verify patcher is idempotent and whitespace-clean
+        shell: bash
+        run: |
+          set -euo pipefail
+          before="$(git diff --binary -- engine/speed-dreams-code | sha256sum | cut -d' ' -f1)"
+          python android/patch-engine.py engine/speed-dreams-code
+          after="$(git diff --binary -- engine/speed-dreams-code | sha256sum | cut -d' ' -f1)"
+          test "$before" = "$after"
+          git diff --check -- engine/speed-dreams-code
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android NDK
+        run: |
+          sdkmanager --install "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Configure and compile GL4ES + GLU for arm64-v8a
+        run: |
+          cmake -S android -B "$RUNNER_TEMP/android-foundation-build" \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-26 \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/android-foundation-build" --parallel 2
+
+      - name: Verify native library outputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          find "$RUNNER_TEMP/android-foundation-build" -type f \
+            \( -name 'libGL.so' -o -name 'libspeed_dreams_glu_compat.a' \) -print
+          find "$RUNNER_TEMP/android-foundation-build" -name 'libGL.so' -print -quit | grep -q .
+          find "$RUNNER_TEMP/android-foundation-build" -name 'libspeed_dreams_glu_compat.a' -print -quit | grep -q .
