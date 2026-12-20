@@ -207,3 +207,13 @@ their code, assets, tests and in-game evidence pass the acceptance rules above.
 - The car-light table now checks non-positive counts and allocation failure
   before initialization; shutdown tolerates missing allocations.
 - Python regression tests cover capacity ordering and allocation checks.
+
+
+### Smoke-system crash guards
+- Smoke initialization validates the configured particle count, delta and
+  lifetime, bounds particle count, and handles timer/list allocation failure.
+- Per-car smoke updates reject invalid car indexes or incomplete resources
+  before indexing wheel/exhaust timers.
+- Missing wheel surface/material data uses safe default particle parameters;
+  missing track data and invalid exhaust instrument values are guarded.
+- Shutdown cleans up safely even after partial initialization.

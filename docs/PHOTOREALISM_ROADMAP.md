@@ -136,3 +136,11 @@ The graphics loader now bounds-checks the car index and 14-entry light arrays
 before registering any headlight, tail-light or brake-light node. It also
 checks allocation before clearing the per-car table and safely handles an
 empty or failed allocation path.
+
+
+### Particle-system safety
+The smoke and exhaust particle system now validates per-car timer indexes,
+checks allocation outcomes and tolerates missing wheel surface, track or
+instrument data. Invalid smoke settings are bounded before allocating timers
+or updating particles. The change is intended to avoid malformed-content and
+partial-initialization crashes without changing valid particle behaviour.

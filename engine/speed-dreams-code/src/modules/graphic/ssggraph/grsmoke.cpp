@@ -16,6 +16,9 @@
  ***************************************************************************/
 
 #include <plib/ssg.h>
+#include <algorithm>
+#include <cmath>
+#include <new>
 
 #include <robottools.h>
 
@@ -36,6 +39,7 @@
 namespace ssggraph {
 
 static int      grSmokeMaxNumber;
+static int      grSmokeCarCount = 0;
 static double   grSmokeDeltaT;
 static double   grFireDeltaT;
 static double   grSmokeLife;
@@ -88,85 +92,109 @@ public:
 void
 grInitSmoke(const int index)
 {
-    grSmokeMaxNumber = (int)GfParmGetNum(grHandle, GR_SCT_GRAPHIC, GR_ATT_SMOKENB,
-                                         (char*)NULL, MAX_SMOKE_NUMBER);
-    grSmokeDeltaT = (double)GfParmGetNum(grHandle, GR_SCT_GRAPHIC, GR_ATT_SMOKEDELTAT,
-                                         (char*)NULL, DELTAT);
-    grSmokeLife = (double)GfParmGetNum(grHandle, GR_SCT_GRAPHIC, GR_ATT_SMOKEDLIFE,
-                                       (char*)NULL, 2.0);
+    if (grSmokeCarCount > 0 && grSmokeCarCount != index)
+        grShutdownSmoke();
 
-    //Only proceed if there is any need for smokes to display
-    if(grSmokeMaxNumber) {
-        if (grSmokeLife > MAX_SMOKE_LIFE)
-            grSmokeLife = MAX_SMOKE_LIFE;
+    if (index <= 0)
+    {
+        grSmokeMaxNumber = 0;
+        grSmokeCarCount = 0;
+        return;
+    }
 
-        grFireDeltaT = grSmokeDeltaT * 8;
+    const tdble configuredSmokeCount = GfParmGetNum(
+        grHandle, GR_SCT_GRAPHIC, GR_ATT_SMOKENB,
+        (char*)NULL, MAX_SMOKE_NUMBER);
+    grSmokeMaxNumber = 0;
+    if (std::isfinite((double)configuredSmokeCount) && configuredSmokeCount > 0.0)
+    {
+        grSmokeMaxNumber = configuredSmokeCount >= MAX_SMOKE_NUMBER
+            ? MAX_SMOKE_NUMBER : (int)configuredSmokeCount;
+    }
 
-        if (!timeSmoke)
+    grSmokeDeltaT = (double)GfParmGetNum(
+        grHandle, GR_SCT_GRAPHIC, GR_ATT_SMOKEDELTAT,
+        (char*)NULL, DELTAT);
+    if (!std::isfinite(grSmokeDeltaT) || grSmokeDeltaT <= 0.0)
+        grSmokeDeltaT = DELTAT;
+
+    grSmokeLife = (double)GfParmGetNum(
+        grHandle, GR_SCT_GRAPHIC, GR_ATT_SMOKEDLIFE,
+        (char*)NULL, 2.0);
+    if (!std::isfinite(grSmokeLife) || grSmokeLife <= 0.0)
+        grSmokeLife = 2.0;
+    if (grSmokeLife > MAX_SMOKE_LIFE)
+        grSmokeLife = MAX_SMOKE_LIFE;
+
+    if (grSmokeMaxNumber <= 0)
+        return;
+
+    grFireDeltaT = grSmokeDeltaT * 8.0;
+    const size_t wheelTimerCount = (size_t)index * 4u;
+    timeSmoke = new (std::nothrow) double[wheelTimerCount];
+    timeFire = new (std::nothrow) double[(size_t)index];
+    smokeList = new (std::nothrow) std::list<cGrSmoke>;
+    if (!timeSmoke || !timeFire || !smokeList)
+    {
+        delete [] timeSmoke;
+        delete [] timeFire;
+        delete smokeList;
+        timeSmoke = NULL;
+        timeFire = NULL;
+        smokeList = NULL;
+        grSmokeMaxNumber = 0;
+        grSmokeCarCount = 0;
+        GfLogError("grInitSmoke: unable to allocate smoke resources.\n");
+        return;
+    }
+
+    memset(timeSmoke, 0, sizeof(double) * wheelTimerCount);
+    memset(timeFire, 0, sizeof(double) * (size_t)index);
+    grSmokeCarCount = index;
+
+    char buf[256];
+    if (!mst)
+    {
+        sprintf(buf, "data/textures;data/img;.");
+        mst = (ssgSimpleState*)grSsgLoadTexStateEx("smoke.png", buf, FALSE, FALSE);
+        if (mst)
         {
-            timeSmoke = new double[index * 4];
-            memset(timeSmoke, 0, sizeof(double) * index * 4);
+            mst->disable(GL_LIGHTING);
+            mst->enable(GL_BLEND);
+            mst->disable(GL_CULL_FACE);
+            mst->setTranslucent();
+            mst->setColourMaterial(GL_AMBIENT_AND_DIFFUSE);
         }
+    }
 
-        if (!timeFire)
+    if (!mstf0)
+    {
+        sprintf(buf, "data/textures;data/img;.");
+        mstf0 = (ssgSimpleState*)grSsgLoadTexStateEx("fire0.png", buf, FALSE, FALSE);
+        if (mstf0)
         {
-            timeFire = new double[index];
-            memset(timeFire, 0 , sizeof(double) * index);
+            mstf0->disable(GL_LIGHTING);
+            mstf0->enable(GL_BLEND);
+            mstf0->disable(GL_CULL_FACE);
+            mstf0->setTranslucent();
+            mstf0->setColourMaterial(GL_AMBIENT_AND_DIFFUSE);
         }
+    }
 
-        if (!smokeList)
+    if (!mstf1)
+    {
+        sprintf(buf, "data/textures;data/img;.");
+        mstf1 = (ssgSimpleState*)grSsgLoadTexStateEx("fire1.png", buf, FALSE, FALSE);
+        if (mstf1)
         {
-            smokeList = new std::list<cGrSmoke>;
+            mstf1->disable(GL_LIGHTING);
+            mstf1->enable(GL_BLEND);
+            mstf1->disable(GL_CULL_FACE);
+            mstf1->setTranslucent();
+            mstf1->setColourMaterial(GL_AMBIENT_AND_DIFFUSE);
         }
-
-        char buf[256];
-        // add temp object to get a reference on the states
-        if (!mst)
-        {
-            sprintf(buf, "data/textures;data/img;.");
-            mst = (ssgSimpleState*)grSsgLoadTexStateEx("smoke.png", buf, FALSE, FALSE);
-
-            if (mst)
-            {
-                mst->disable(GL_LIGHTING);
-                mst->enable(GL_BLEND);
-                mst->disable(GL_CULL_FACE);
-                mst->setTranslucent();
-                mst->setColourMaterial(GL_AMBIENT_AND_DIFFUSE);
-            }//if mst
-        }//if !mst
-
-        if (!mstf0)
-        {
-            sprintf(buf, "data/textures;data/img;.");
-            mstf0 = (ssgSimpleState*)grSsgLoadTexStateEx("fire0.png", buf, FALSE, FALSE);
-
-            if (mstf0)
-            {
-                mstf0->disable(GL_LIGHTING);
-                mstf0->enable(GL_BLEND);
-                mstf0->disable(GL_CULL_FACE);
-                mstf0->setTranslucent();
-                mstf0->setColourMaterial(GL_AMBIENT_AND_DIFFUSE);
-            }//if mstf0
-        }//if !mstf0
-
-        if (!mstf1)
-        {
-            sprintf(buf, "data/textures;data/img;.");
-            mstf1 = (ssgSimpleState*)grSsgLoadTexStateEx("fire1.png", buf, FALSE, FALSE);
-
-            if (mstf1)
-            {
-                mstf1->disable(GL_LIGHTING);
-                mstf1->enable(GL_BLEND);
-                mstf1->disable(GL_CULL_FACE);
-                mstf1->setTranslucent();
-                mstf1->setColourMaterial(GL_AMBIENT_AND_DIFFUSE);
-            }//if mstf1
-        }//if !mstf1
-    }//if grSmokeMaxNumber
-}//grInitSmoke
+    }
+}
 
 
 /**
@@ -179,30 +207,25 @@ grInitSmoke(const int index)
 void
 grUpdateSmoke(const double t)
 {
-    if(grSmokeMaxNumber)
+    if (!grSmokeMaxNumber || !smokeList || !SmokeAnchor)
+        return;
+
+    for (std::list<cGrSmoke>::iterator it = smokeList->begin();
+         it != smokeList->end();)
     {
-        for(std::list<cGrSmoke>::iterator it = smokeList->begin();
-            it != smokeList->end();
-            ++it)
+        if (!it->smoke || !it->smoke->isAlive())
         {
-            if (!it->smoke->isAlive())
-            {
-                //Smoke too old, get rid of it.
+            if (it->smoke)
                 SmokeAnchor->removeKid(it->smoke);
-                it = smokeList->erase(it);
-
-                if (it == smokeList->end())
-                    break;
-
-            }
-            else
-            {
-                //Update the smoke
-                it->Update(t);
-            }//if !it->smoke->isAlive
-        }//for it
-    }//if grSmokeMaxNumber
-}//grUpdateSmoke
+            it = smokeList->erase(it);
+        }
+        else
+        {
+            it->Update(t);
+            ++it;
+        }
+    }
+}
 
 
 /**
@@ -217,6 +240,11 @@ grUpdateSmoke(const double t)
 void
 grAddSmoke(tCarElt *car, const double t)
 {
+    if (!car || !grSmokeMaxNumber || !timeSmoke || !timeFire ||
+        !smokeList || !SmokeAnchor || !grCarInfo || car->index < 0 ||
+        car->index >= grSmokeCarCount)
+        return;
+
     if(grSmokeMaxNumber)
     {
         //Speed ^ 2
@@ -235,8 +263,11 @@ grAddSmoke(tCarElt *car, const double t)
                         timeSmoke[car->index * 4 + i] = t;
 
                         //!Different smoke for different surfaces
-                        cSmokeDef sd;//(0.8f, 0.8f, 0.8f, 0.01f, 0.1f, 30.0f, 0.0f);
-                        if (car->priv.wheel[i].seg) { // sanity check
+                        cSmokeDef sd;
+                        sd.Init(0.8f, 0.8f, 0.8f, 0.01f, 0.1f, 30.0f, 0.0f);
+                        if (car->priv.wheel[i].seg &&
+                            car->priv.wheel[i].seg->surface &&
+                            car->priv.wheel[i].seg->surface->material) {
                             const char* surface = car->priv.wheel[i].seg->surface->material;
 
                             if (strstr(surface, "sand"))
@@ -273,7 +304,7 @@ grAddSmoke(tCarElt *car, const double t)
                         }//if car->priv.wheel
 
                         //! Ground water can change the tire smoke attributes.
-                        grWater = grTrack->local.water;
+                        grWater = grTrack ? grTrack->local.water : 0;
 
                         if (grWater > 0)
                         {
@@ -322,9 +353,21 @@ grAddSmoke(tCarElt *car, const double t)
                     //!The need for exhaust fire is calculated from the RPM change
                     //Only need to display exhaust fire when the gear is changing backwards
                     tgrCarInstrument *curInst = &(grCarInfo[index].instrument[0]);
-                    tdble val = ((*(curInst->monitored) - curInst->minValue)
-                                 - (curInst->rawPrev - curInst->minValue)) / curInst->maxValue;
-                    curInst->rawPrev = *(curInst->monitored);
+                     tdble val = 0.0;
+                     if (curInst->monitored &&
+                         std::isfinite((double)curInst->maxValue) &&
+                         std::fabs((double)curInst->maxValue) > 1e-8 &&
+                         std::isfinite((double)curInst->minValue) &&
+                         std::isfinite((double)curInst->rawPrev))
+                     {
+                         const tdble currentValue = *(curInst->monitored);
+                         if (std::isfinite((double)currentValue))
+                         {
+                             val = ((currentValue - curInst->minValue)
+                                  - (curInst->rawPrev - curInst->minValue)) / curInst->maxValue;
+                             curInst->rawPrev = currentValue;
+                         }
+                     }
 
                     if (val > 0.1 && val < 0.5)
                     {//need upper limit to prevent multiple exhaust fires at race starts
@@ -360,28 +403,22 @@ grShutdownSmoke()
 {
     GfOut("-- grShutdownSmoke\n");
 
-    if(grSmokeMaxNumber)
-    {
+    if (SmokeAnchor)
         SmokeAnchor->removeAllKids();
-        if (smokeList)
-        {
-            //~ std::list<cGrSmoke>::iterator tmp = smokeList->begin();
-            //~ while(tmp != smokeList->end())
-            //~ {
-            //~ /* SmokeAnchor->removeKid(tmp->smoke); */
-            //~ tmp = smokeList->erase(tmp);
-            //~ }
-            smokeList->clear();
-            delete [] timeSmoke;
-            delete [] timeFire;
-            delete smokeList;
-
-            timeSmoke = NULL;
-            timeFire = NULL;
-            smokeList = NULL;
-        }//if smokeList
-    }//if grSmokeMaxNumber
-}//grShutdownSmoke
+    if (smokeList)
+    {
+        smokeList->clear();
+        delete smokeList;
+        smokeList = NULL;
+    }
+    delete [] timeSmoke;
+    delete [] timeFire;
+    timeSmoke = NULL;
+    timeFire = NULL;
+    grSmokeCarCount = 0;
+    grSmokeMaxNumber = 0;
+    grWater = 0;
+}
 
 
 void ssgVtxTableSmoke::copy_from ( ssgVtxTableSmoke *src, int clone_flags )
