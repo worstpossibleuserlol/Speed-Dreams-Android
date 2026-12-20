@@ -26,7 +26,7 @@ class TextureSamplingTests(unittest.TestCase):
         self.assertIn("GL_TEXTURE_MAX_ANISOTROPY_EXT", body)
 
     def test_png_and_jpeg_keep_the_shared_filtering_path(self):
-        self.assertEqual(self.text.count("doAnisotropicFiltering();"), 3)
+        self.assertEqual(self.text.count("doAnisotropicFiltering();"), 4)  # declaration plus three upload paths
 
 
 if __name__ == "__main__":
