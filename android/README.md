@@ -20,7 +20,7 @@ This avoids pretending that an OpenGL ES context alone makes the existing deskto
 - Engine: `Sparky-OS/speed-dreams-code` at `9a702d031fb09f946865fdcf077e9c2c4886647e` (GPL-2.0-or-later, per engine source README).
 - GL4ES: `ptitSeb/gl4es` at `afa2a3466a91b6e84c284e95e7586107c4cbd869` (MIT).
 - Existing four CC0 PBR asset submodules are retained on this branch.
-- The original `speed-dreams-data` submodule is still intentionally excluded.
+- The engine's pinned `speed-dreams-data` nested submodule is included in the Android CMake build.
 
 ## What this change adds
 
