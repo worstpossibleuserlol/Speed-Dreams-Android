@@ -49,6 +49,19 @@ jobs:
           test -d assets/vendor/speed-dreams-data/data
           find assets/vendor/speed-dreams-data -type f \( -iname 'LICENSE*' -o -iname 'COPYING*' \) -print -quit | grep -q .
 
+      - name: Fetch pinned CC0 material source repositories
+        run: |
+          git submodule update --init --depth 1 --jobs 4 -- \
+            assets/vendor/ambientcg-asphalt \
+            assets/vendor/polyhaven-ground-terrain \
+            assets/vendor/ambientcg-painted-metal \
+            assets/vendor/ambientcg-tiles \
+            assets/vendor/polyhaven-stone \
+            assets/vendor/ambientcg-concrete \
+            assets/vendor/ambientcg-plastic \
+            assets/vendor/ambientcg-fabric \
+            assets/vendor/ambientcg-wood
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -58,7 +71,7 @@ jobs:
         run: |
           python -m py_compile android/download-materials.py
           python android/download-materials.py --validate-only
-          python android/download-materials.py --validate-source-maps
+          python android/download-materials.py --validate-source-maps --source-root assets/vendor
 
       - name: Verify and patch vendored engine source
         run: |
