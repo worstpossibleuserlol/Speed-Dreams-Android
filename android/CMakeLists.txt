@@ -61,6 +61,9 @@ set_target_properties(GL PROPERTIES OUTPUT_NAME GL SUFFIX ".so")
 
 add_library(speed_dreams_glu_compat STATIC src/glu_compat.cpp)
 target_include_directories(speed_dreams_glu_compat PUBLIC "${GL4ES_INCLUDE_DIR}")
+# GL4ES gates its glext.h function prototypes behind this define on Android.
+# The shim calls GL4ES-exported ARB program and mipmap functions directly.
+target_compile_definitions(speed_dreams_glu_compat PRIVATE GL_GLEXT_PROTOTYPES=1)
 target_link_libraries(speed_dreams_glu_compat PUBLIC GL)
 
 if(SD_ANDROID_BUILD_ENGINE)
