@@ -84,7 +84,7 @@ if(SD_ANDROID_BUILD_ENGINE)
     set(OPTION_TINYGLTF OFF CACHE BOOL "Disable optional TinyGLTF integration" FORCE)
     set(OPTION_CLIENT_SERVER ON CACHE BOOL "Build the networked game modules" FORCE)
     set(OPTION_XRANDR OFF CACHE BOOL "No XRandR on Android" FORCE)
-    set(OPTION_GLEXTPROTOTYPES OFF CACHE BOOL "Use GL4ES compatibility headers" FORCE)
+    set(OPTION_GLEXTPROTOTYPES ON CACHE BOOL "Enable GL4ES extension prototypes" FORCE)
     set(OPTION_USE_MACPORTS OFF CACHE BOOL "Do not use macOS package paths" FORCE)
 
     # PLIB/SSG and legacy renderer sources include <GL/gl.h> directly.
