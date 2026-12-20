@@ -55,4 +55,4 @@ To populate the source directories after cloning, run:
 git submodule update --init --recursive
 ```
 
-This downloads the pinned engine, GL4ES and full texture source repositories.
+This downloads the pinned engine, its nested base-data submodule, GL4ES and the full texture source repositories.
