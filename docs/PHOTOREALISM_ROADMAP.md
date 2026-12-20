@@ -129,3 +129,10 @@ model-space magnitudes before calculating model bounds. All parsed UV channels
 are checked after texture repeat/offset transforms and before insertion into
 SSG arrays. This closes a class of malformed-input rendering failures without
 changing valid model geometry.
+
+
+### Car-light crash guards
+The graphics loader now bounds-checks the car index and 14-entry light arrays
+before registering any headlight, tail-light or brake-light node. It also
+checks allocation before clearing the per-car table and safely handles an
+empty or failed allocation path.

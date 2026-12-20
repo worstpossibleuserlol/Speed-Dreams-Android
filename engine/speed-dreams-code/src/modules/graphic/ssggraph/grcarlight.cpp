@@ -212,6 +212,7 @@ ssgSimpleState	*breaklight1 = NULL;
 ssgSimpleState	*breaklight2 = NULL;
 
 tgrCarlight * theCarslight = NULL;
+static int grCarLightCount = 0;
 
 ssgBranch *CarlightCleanupAnchor;
 
@@ -220,8 +221,21 @@ void grInitCarlight(int index)
 {
 	char buf[256];
 	int i = 0;
-	theCarslight = (tgrCarlight *)malloc(sizeof(tgrCarlight)*index);
-	memset(theCarslight, 0, sizeof(tgrCarlight)*index);
+	if (index <= 0)
+	{
+		grCarLightCount = 0;
+		return;
+	}
+
+	theCarslight = (tgrCarlight *)malloc(sizeof(tgrCarlight) * (size_t)index);
+	if (!theCarslight)
+	{
+		grCarLightCount = 0;
+		GfLogError("grInitCarlight: unable to allocate car light table.\\n");
+		return;
+	}
+	grCarLightCount = index;
+	memset(theCarslight, 0, sizeof(tgrCarlight) * (size_t)index);
 
 	for (i = 0; i < index; i++) {
 		theCarslight[i].lightAnchor= new ssgBranch();
@@ -301,60 +315,78 @@ void grInitCarlight(int index)
 
 void grShutdownCarlight(void)
 {
-	CarlightAnchor->removeAllKids();
-	CarlightCleanupAnchor->removeAllKids();
-	delete CarlightCleanupAnchor;
+	if (CarlightAnchor)
+		CarlightAnchor->removeAllKids();
+	if (CarlightCleanupAnchor)
+	{
+		CarlightCleanupAnchor->removeAllKids();
+		delete CarlightCleanupAnchor;
+		CarlightCleanupAnchor = NULL;
+	}
 	free(theCarslight);
-	theCarslight=NULL;
+	theCarslight = NULL;
+	grCarLightCount = 0;
 }
 
 
 void grAddCarlight(tCarElt *car, int type, sgVec3 pos, double size)
 {
-	ssgVertexArray *light_vtx = new ssgVertexArray(1);
+	if (!car || !theCarslight || car->index < 0 ||
+		car->index >= grCarLightCount || !CarlightCleanupAnchor)
+		return;
 
+	tgrCarlight *carLights = &theCarslight[car->index];
+	const int lightIndex = carLights->numberCarlight;
+	if (lightIndex < 0 || lightIndex >= MAX_NUMBER_LIGHT ||
+		!carLights->lightAnchor)
+	{
+		GfLogWarning("grAddCarlight: invalid or excessive light entry rejected.\\n");
+		return;
+	}
+
+	ssgVertexArray *light_vtx = new ssgVertexArray(1);
 	light_vtx->add(pos);
-	theCarslight[car->index].lightArray[theCarslight[car->index].numberCarlight]= new ssgVtxTableCarlight(light_vtx, size,pos);
+	carLights->lightArray[lightIndex] = new ssgVtxTableCarlight(light_vtx, size, pos);
 
 	switch (type) {
 		case LIGHT_TYPE_FRONT :
-			theCarslight[car->index].lightArray[theCarslight[car->index].numberCarlight]->setState(frontlight1);
-			theCarslight[car->index].lightArray[theCarslight[car->index].numberCarlight]->setCullFace(0);
+			carLights->lightArray[lightIndex]->setState(frontlight1);
+			carLights->lightArray[lightIndex]->setCullFace(0);
 			break;
 		case LIGHT_TYPE_FRONT2 :
-			theCarslight[car->index].lightArray[theCarslight[car->index].numberCarlight]->setState(frontlight2);
-			theCarslight[car->index].lightArray[theCarslight[car->index].numberCarlight]->setCullFace(0);
+			carLights->lightArray[lightIndex]->setState(frontlight2);
+			carLights->lightArray[lightIndex]->setCullFace(0);
 			break;
 		case LIGHT_TYPE_REAR:
-			theCarslight[car->index].lightArray[theCarslight[car->index].numberCarlight]->setState(rearlight1);
-			theCarslight[car->index].lightArray[theCarslight[car->index].numberCarlight]->setCullFace(0);
+			carLights->lightArray[lightIndex]->setState(rearlight1);
+			carLights->lightArray[lightIndex]->setCullFace(0);
 			break;
 		case LIGHT_TYPE_REAR2: // Added missing lights
-			theCarslight[car->index].lightArray[theCarslight[car->index].numberCarlight]->setState(rearlight2);
-			theCarslight[car->index].lightArray[theCarslight[car->index].numberCarlight]->setCullFace(0);
+			carLights->lightArray[lightIndex]->setState(rearlight2);
+			carLights->lightArray[lightIndex]->setCullFace(0);
 			break;
 		case LIGHT_TYPE_BRAKE:
-			theCarslight[car->index].lightArray[theCarslight[car->index].numberCarlight]->setState(breaklight1);
-			theCarslight[car->index].lightArray[theCarslight[car->index].numberCarlight]->setCullFace(0);
+			carLights->lightArray[lightIndex]->setState(breaklight1);
+			carLights->lightArray[lightIndex]->setCullFace(0);
 			break;
 		case LIGHT_TYPE_BRAKE2:
-			theCarslight[car->index].lightArray[theCarslight[car->index].numberCarlight]->setState(breaklight2);
-			theCarslight[car->index].lightArray[theCarslight[car->index].numberCarlight]->setCullFace(0);
+			carLights->lightArray[lightIndex]->setState(breaklight2);
+			carLights->lightArray[lightIndex]->setCullFace(0);
 			break;
 		case LIGHT_NO_TYPE:
 		default :
-			theCarslight[car->index].lightArray[theCarslight[car->index].numberCarlight]->setState(rearlight1);
-			theCarslight[car->index].lightArray[theCarslight[car->index].numberCarlight]->setCullFace(0);
+			carLights->lightArray[lightIndex]->setState(rearlight1);
+			carLights->lightArray[lightIndex]->setCullFace(0);
 			break;
 	}
 
-	theCarslight[car->index].lightType[theCarslight[car->index].numberCarlight] = type;
-	theCarslight[car->index].lightCurr[theCarslight[car->index].numberCarlight] = (ssgVtxTableCarlight *)
-		theCarslight[car->index].lightArray[theCarslight[car->index].numberCarlight]->clone(SSG_CLONE_GEOMETRY);
+	carLights->lightType[lightIndex] = type;
+	carLights->lightCurr[lightIndex] = (ssgVtxTableCarlight *)
+		carLights->lightArray[lightIndex]->clone(SSG_CLONE_GEOMETRY);
 
-	theCarslight[car->index].lightAnchor->addKid(theCarslight[car->index].lightCurr[theCarslight[car->index].numberCarlight]);
-	CarlightCleanupAnchor->addKid(theCarslight[car->index].lightArray[theCarslight[car->index].numberCarlight]);
-	theCarslight[car->index].numberCarlight++;
+	carLights->lightAnchor->addKid(carLights->lightCurr[lightIndex]);
+	CarlightCleanupAnchor->addKid(carLights->lightArray[lightIndex]);
+	carLights->numberCarlight = lightIndex + 1;
 }
 
 

@@ -198,3 +198,12 @@ their code, assets, tests and in-game evidence pass the acceptance rules above.
   are bounded before insertion into SSG arrays.
 - Regression checks verify both validation paths execute before geometry
   transforms or array insertion.
+
+
+### Car-light bounds safety
+- Car-light registration rejects null cars, invalid car indexes, missing
+  anchors and entries beyond the fixed per-car light capacity before any
+  array write.
+- The car-light table now checks non-positive counts and allocation failure
+  before initialization; shutdown tolerates missing allocations.
+- Python regression tests cover capacity ordering and allocation checks.
