@@ -266,6 +266,20 @@ bool grssgLoaderOptions::textureMapping() const"""
     for (std::string::size_type i = 0; i < source.size(); ++i)
         source[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(source[i])));
 
+    // Keep markings, signage, logos and vegetation-specific maps intact.
+    if (source.find("mark") != std::string::npos
+        || source.find("line") != std::string::npos
+        || source.find("arrow") != std::string::npos
+        || source.find("logo") != std::string::npos
+        || source.find("sign") != std::string::npos
+        || source.find("number") != std::string::npos
+        || source.find("decal") != std::string::npos
+        || source.find("pit") != std::string::npos
+        || source.find("tree") != std::string::npos
+        || source.find("foliage") != std::string::npos
+        || source.find("driver") != std::string::npos)
+        return pszSrcFileName;
+
     const char* target = 0;
     if (source.find("asphalt") != std::string::npos
         || source.find("tarmac") != std::string::npos
@@ -294,8 +308,7 @@ bool grssgLoaderOptions::textureMapping() const"""
         || source.find("sand") != std::string::npos
         || source.find("soil") != std::string::npos)
         target = "sd-enhanced/polyhaven-ground-terrain/park_dirt/2k/park_dirt_diff_2k.jpg";
-    else if (source.find("grass") != std::string::npos
-        || source.find("ground") != std::string::npos)
+    else if (source.find("ground") != std::string::npos)
         target = "sd-enhanced/polyhaven-ground-terrain/mud_forest/2k/mud_forest_diff_2k.jpg";
 
     if (!target)
