@@ -226,6 +226,8 @@ def main() -> int:
         "src/modules/graphic/ssggraph/grloadac.h",
         "src/modules/graphic/ssggraph/grloadac.cpp",
         "src/modules/graphic/ssggraph/grmain.cpp",
+        "src/main/CMakeLists.txt",
+        "src/main/main.cpp",
     )
     missing = [name for name in required_engine_files if not (engine / name).is_file()]
     if missing:
@@ -482,6 +484,75 @@ bool grssgLoaderOptions::textureMapping() const"""
         "    options.enableEnhancedTrackMaterials();\n"
         "#endif\n\n"
         "    grssgSetCurrentOptions(&options);",
+    )
+    staged[path] = text
+
+    # Build the SDL Android entry point as libmain.so. SDLActivity loads this
+    # library and invokes SDL_main; JNI_OnLoad is retained from static SDL2.
+    path = engine / "src/main/CMakeLists.txt"
+    text = path.read_text(encoding="utf-8")
+    text = replace_exact(
+        path,
+        text,
+        "SD_ADD_EXECUTABLE(${_TARGET_NAME} ${_SOURCES})",
+        "IF(ANDROID)\\n"
+        "    ADD_LIBRARY(${_TARGET_NAME} SHARED ${_SOURCES})\\n"
+        "    SET_TARGET_PROPERTIES(${_TARGET_NAME} PROPERTIES OUTPUT_NAME main)\\n"
+        "    TARGET_COMPILE_DEFINITIONS(${_TARGET_NAME} PRIVATE main=SDL_main)\\n"
+        "    TARGET_LINK_OPTIONS(${_TARGET_NAME} PRIVATE \"-Wl,-u,JNI_OnLoad\")\\n"
+        "ELSE()\\n"
+        "    SD_ADD_EXECUTABLE(${_TARGET_NAME} ${_SOURCES})\\n"
+        "ENDIF(ANDROID)",
+    )
+    text = replace_exact(
+        path,
+        text,
+        "IF(UNIX)\\n    SD_INSTALL_FILES(MAN",
+        "IF(UNIX AND NOT ANDROID)\\n    SD_INSTALL_FILES(MAN",
+    )
+    staged[path] = text
+
+    # Use SDL's Android internal files directory for Speed Dreams' writable
+    # settings and installed module/data trees.
+    path = engine / "src/main/main.cpp"
+    text = path.read_text(encoding="utf-8")
+    text = replace_exact(
+        path,
+        text,
+        "#include <sstream>\\n",
+        "#include <sstream>\\n"
+        "#ifdef __ANDROID__\\n"
+        "#include <SDL_system.h>\\n"
+        "#include <vector>\\n"
+        "#endif\\n",
+    )
+    text = replace_exact(
+        path,
+        text,
+        "pApp->initialize(/*bLoggingEnabled=*/true, argc, argv);",
+        "#ifdef __ANDROID__\\n"
+        "    const char* internalStorage = SDL_AndroidGetInternalStoragePath();\\n"
+        "    if (!internalStorage || !*internalStorage) {\\n"
+        "        fprintf(stderr, \"Could not resolve Android internal storage\\\\n\");\\n"
+        "        return 1;\\n"
+        "    }\\n"
+        "    const std::string runtimeRoot = std::string(internalStorage) + \"/speed-dreams\";\\n"
+        "    std::vector<std::string> androidArgs;\\n"
+        "    androidArgs.reserve(static_cast<std::size_t>(argc) + 9);\\n"
+        "    androidArgs.push_back(argv[0] ? argv[0] : \"speed-dreams\");\\n"
+        "    androidArgs.push_back(\"--localdir\"); androidArgs.push_back(runtimeRoot + \"/user\");\\n"
+        "    androidArgs.push_back(\"--libdir\"); androidArgs.push_back(runtimeRoot + \"/lib/\");\\n"
+        "    androidArgs.push_back(\"--bindir\"); androidArgs.push_back(runtimeRoot + \"/bin\");\\n"
+        "    androidArgs.push_back(\"--datadir\"); androidArgs.push_back(runtimeRoot + \"/share/games/speed-dreams-2\");\\n"
+        "    for (int i = 1; i < argc; ++i) androidArgs.push_back(argv[i]);\\n"
+        "    std::vector<char*> androidArgv;\\n"
+        "    androidArgv.reserve(androidArgs.size() + 1);\\n"
+        "    for (std::string& arg : androidArgs) androidArgv.push_back(&arg[0]);\\n"
+        "    androidArgv.push_back(nullptr);\\n"
+        "    argc = static_cast<int>(androidArgs.size());\\n"
+        "    argv = androidArgv.data();\\n"
+        "#endif\\n"
+        "    pApp->initialize(/*bLoggingEnabled=*/true, argc, argv);",
     )
     staged[path] = text
 
