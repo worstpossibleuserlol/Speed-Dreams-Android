@@ -30,6 +30,7 @@ option(SD_ANDROID_ENHANCED_TRACK_MATERIALS "Enable the verified 200-map CC0 trac
 # renders through the GLES context supplied by SDL on Android.
 set(NOX11 ON CACHE BOOL "Disable X11 in GL4ES" FORCE)
 set(NOEGL ON CACHE BOOL "Use the SDL-created EGL context" FORCE)
+set(NO_INIT_CONSTRUCTOR ON CACHE BOOL "Export manual GL4ES initialization for SDL" FORCE)
 set(DEFAULT_ES 2 CACHE STRING "Default GL4ES backend: GLES 2" FORCE)
 set(USE_ANDROID_LOG ON CACHE BOOL "Use Android logcat" FORCE)
 set(GL4ES_AS_LIB ON CACHE BOOL "Build GL4ES as a CMake subproject" FORCE)
