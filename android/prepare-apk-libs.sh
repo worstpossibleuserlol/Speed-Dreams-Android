@@ -18,7 +18,8 @@ while IFS= read -r -d '' source; do
     fi
     cp "${source}" "${target}"
     copied["${name}"]=1
-done < <(find "${BUILD_DIR}" -type f -name '*.so' -print0)
+done < <(find "${BUILD_DIR}" -type f -name '*.so' \
+    ! -path '*/modules/*' ! -path '*/drivers/*' -print0)
 STL="${NDK_DIR}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"
 [[ -f "${STL}" ]] || { echo "NDK shared C++ runtime not found: ${STL}" >&2; exit 4; }
 cp "${STL}" "${DEST}/libc++_shared.so"
