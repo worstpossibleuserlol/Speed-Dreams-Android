@@ -18,7 +18,7 @@ See the assets README for the pinned source libraries and checkout commands.
 
 The Android graphics path currently targets the legacy SSG renderer through GL4ES. The GLSL ES 1.00 shaders in assets/shaders/gles2 are prototypes only. They are not connected to SSG draw calls, material metadata or the Android runtime yet.
 
-The material shader prototype defines:
+The 200 selected 2K diffuse maps are mapped by the live Android SSG track loader. The downloader now also stages every pinned-source companion channel that exists for each selected material: normal (200), roughness (199), AO (97), metalness (19) and packed ARM (49). These additional channels are staged and checksummed but are not yet consumed by a live PBR shader. The material shader prototype defines:
 - Base colour / albedo.
 - Tangent-space normal maps for meshes that contain tangent data.
 - Packed AO / roughness / metallic maps (R / G / B).
