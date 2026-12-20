@@ -6,7 +6,7 @@ Target a modern, high-detail open-road racing presentation inspired by the visua
 
 ## Content pinned in this branch
 
-- 200 selected CC0 PBR material folders: asphalt, painted metal, tiles and terrain.
+- 200 selected CC0 material variants across nine groups: 23 asphalt, 18 painted metal, 30 tiles, 29 terrain, 20 stone, 20 concrete, 20 plastic, 20 fabric and 20 wood. The Android material downloader currently stages each selected 2K diffuse map with a SHA-256 manifest; normal, roughness, AO, metalness and displacement maps remain a later renderer/data integration step.
 - Additional CC0 libraries for stone, concrete, plastic, fabric, wood and outdoor / studio HDR environments.
 - One CC0 showcase sports-car GLB with editable source.
 - The separate Speed Dreams base-data repository.
@@ -73,7 +73,7 @@ Do not quietly lower texture quality, disable reflections, remove weather or red
 | Minimum | MediaTek Dimensity 6400 |
 | Recommended | MediaTek Dimensity 7050 |
 
-These are project targets, not verified compatibility claims. The full Android engine build currently fails during PLIB dependency compilation. There is no full-game render, device benchmark or APK yet.
+These are project targets, not verified compatibility claims. The Android GL4ES + GLU foundation and 200-material manifest checks pass. The full-engine and APK workflow is under active CI verification; no successful full-engine APK, device launch, full-game render or device benchmark has been verified yet.
 
 ## Acceptance gates
 
