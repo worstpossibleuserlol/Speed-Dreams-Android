@@ -1,0 +1,3 @@
+[submodule "assets/vendor/ambientcg-painted-metal"]
+	path = assets/vendor/ambientcg-painted-metal
+	url = https://github.com/zuujis-cc0/ambientcg-materials-painted-metal.git
