@@ -46,9 +46,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for source in             android/tests/weather_surface_test.cpp             android/tests/windshield_effects_test.cpp             android/tests/tire_spray_test.cpp             android/tests/tire_mark_test.cpp             android/tests/brake_glow_test.cpp             android/tests/brake_fade_test.cpp
-            android/tests/auto_headlights_test.cpp
-          do
+          for source in android/tests/weather_surface_test.cpp android/tests/windshield_effects_test.cpp android/tests/tire_spray_test.cpp android/tests/tire_mark_test.cpp android/tests/brake_glow_test.cpp android/tests/brake_fade_test.cpp android/tests/auto_headlights_test.cpp; do
             name="$(basename "${source%.cpp}")"
             g++ -std=c++11 -Wall -Wextra -Werror "$source" -o "/tmp/$name"
             "/tmp/$name"
