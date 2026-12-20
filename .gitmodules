@@ -1,0 +1,3 @@
+[submodule "assets/vendor/spectral-gt-rs"]
+	path = assets/vendor/spectral-gt-rs
+	url = https://github.com/JaronKBragg7337/spectral-gt-rs.git
