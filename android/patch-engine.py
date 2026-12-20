@@ -503,9 +503,9 @@ def main() -> int:
         path,
         text,
         "#elif defined(linux) || defined(__linux__) || defined(__FreeBSD__)",
-        "#elif defined(__ANDROID__)\\n"
-        "\\tGfLogInfo(\"Android manages thread placement; leaving affinity to the OS scheduler.\\\\n\");\\n"
-        "\\treturn false;\\n"
+        "#elif defined(__ANDROID__)\n"
+        "\tGfLogInfo(\"Android manages thread placement; leaving affinity to the OS scheduler.\\n\");\n"
+        "\treturn false;\n"
         "#elif defined(linux) || defined(__linux__) || defined(__FreeBSD__)",
     )
     staged[path] = text
