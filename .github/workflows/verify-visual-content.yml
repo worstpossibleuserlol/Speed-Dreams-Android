@@ -1,0 +1,51 @@
+name: Verify photoreal content foundations
+
+on:
+  push:
+    branches:
+      - visuals/photoreal-expansion
+    paths:
+      - assets/**
+      - tools/**
+      - docs/PHOTOREALISM_ROADMAP.md
+      - .github/workflows/verify-visual-content.yml
+  pull_request:
+    branches:
+      - main
+    paths:
+      - assets/**
+      - tools/**
+      - docs/PHOTOREALISM_ROADMAP.md
+      - .github/workflows/verify-visual-content.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-content:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Test the official content importer
+        run: |
+          PYTHONPATH=tools python -m unittest discover -s tools/tests -v
+          python -m py_compile tools/import_speed_dreams_content.py
+
+      - name: Install GLSL validator
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes glslang-tools
+
+      - name: Validate GLES 2.0 shader syntax
+        run: |
+          glslangValidator -S vert assets/shaders/gles2/car_pbr.vert
+          glslangValidator -S frag assets/shaders/gles2/car_pbr.frag
+          glslangValidator -S frag assets/shaders/gles2/wet_surface.frag
