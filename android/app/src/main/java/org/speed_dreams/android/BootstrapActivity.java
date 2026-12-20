@@ -13,7 +13,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
-/** First-run installer: extracts the packaged base data and native modules off the UI thread. */
+/** First-run installer: extracts packaged game data off the UI thread. Native libraries are installed by Android. */
 public final class BootstrapActivity extends Activity {
     private TextView status;
 
