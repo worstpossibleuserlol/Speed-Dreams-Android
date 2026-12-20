@@ -374,6 +374,40 @@ def main() -> int:
     )
     staged[path] = text
 
+    # SDLActivity loads a shared library and calls SDL_main; desktop builds
+    # keep SDL_MAIN_HANDLED and the ordinary executable entry point.
+    path = engine / "src/main/main.cpp"
+    text = path.read_text(encoding="utf-8")
+    text = replace_exact(
+        path,
+        text,
+        "#define SDL_MAIN_HANDLED",
+        "#if !defined(__ANDROID__)\n"
+        "#define SDL_MAIN_HANDLED\n"
+        "#else\n"
+        "#include <SDL_main.h>\n"
+        "#endif",
+    )
+    staged[path] = text
+
+    # Produce libmain.so for SDLActivity instead of an Android console executable.
+    path = engine / "src/main/CMakeLists.txt"
+    text = path.read_text(encoding="utf-8")
+    text = replace_exact(
+        path,
+        text,
+        "SD_ADD_EXECUTABLE(\${_TARGET_NAME} \${_SOURCES})",
+        "IF(ANDROID)\n"
+        "    ADD_LIBRARY(\${_TARGET_NAME} SHARED \${_SOURCES})\n"
+        "    SET_TARGET_PROPERTIES(\${_TARGET_NAME} PROPERTIES\n"
+        "        OUTPUT_NAME main\n"
+        "        LIBRARY_OUTPUT_DIRECTORY \"\${CMAKE_BINARY_DIR}/lib\")\n"
+        "ELSE()\n"
+        "    SD_ADD_EXECUTABLE(\${_TARGET_NAME} \${_SOURCES})\n"
+        "ENDIF()",
+    )
+    staged[path] = text
+
     # Add GL4ES setup and request a GLES 2.0 context from SDL.
     path = engine / "src/libs/tgfclient/guiscreen.cpp"
     text = path.read_text(encoding="utf-8")
