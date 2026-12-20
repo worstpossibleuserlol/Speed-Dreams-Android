@@ -13,7 +13,7 @@ public final class SpeedDreamsActivity extends SDLActivity {
     @Override
     protected String[] getArguments() {
         File root = getFilesDir();
-        File data = new File(root, "speed-dreams-data");
+        File data = new File(new File(root, "speed-dreams-data"), "data");
         File libraries = new File(getApplicationInfo().nativeLibraryDir);
         File settings = new File(root, "settings");
         return new String[] {
