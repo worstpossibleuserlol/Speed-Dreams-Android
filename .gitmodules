@@ -1,0 +1,3 @@
+[submodule "assets/vendor/polyhaven-hdri-fields-countryside"]
+	path = assets/vendor/polyhaven-hdri-fields-countryside
+	url = https://github.com/zuujis-cc0/polyhaven-hdris-fields-and-countryside.git
