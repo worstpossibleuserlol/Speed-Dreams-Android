@@ -2,7 +2,7 @@
 
 - Source: https://github.com/JaronKBragg7337/spectral-gt-rs.git
 - Pinned commit: `34499c501908818a2b08e589a7aecf963343cee7`
-- License: **CC0 1.0 as explicitly stated in the source README; GitHub API metadata is NOASSERTION**
+- License: **CC0-1.0**, verified in the pinned repository root `LICENSE` file and README
 - Approximate repository size: about 26 MiB
 - Contents: one detailed sports car with game-ready GLB, editable Blender source, cockpit/wheels/brakes/materials and renders
 - Local path: `assets/vendor/spectral-gt-rs`
@@ -11,7 +11,7 @@ Initialize with `git submodule update --init assets/vendor/spectral-gt-rs`.
 
 ## License caution
 
-The repository README dedicates the original model, source script, renders and showcase code to CC0 1.0 Universal. GitHub's API does not identify an SPDX license for the repository (it reports NOASSERTION), so preserve the source README and review the exact source revision before redistributing a packaged game. The model is a single-vehicle starting point, not a complete car roster.
+The pinned repository root `LICENSE` file explicitly identifies CC0-1.0, and the README dedicates the original model, source script, renders and showcase code to the public domain. Preserve the license file when packaging. The model is a single-vehicle starting point, not a complete car roster.
 
 ## Integration
 
