@@ -238,3 +238,11 @@ The texture mipmap builder now validates image metadata, bounds the number of
 generated levels, checks every allocation and prevents size-arithmetic
 overflow. If the GPU rejects increasingly smaller proxy textures, the loader
 stops at 1×1 or after a finite attempt limit and frees the remaining mip data.
+
+
+### Decoded image budgets
+All texture loaders now share a 256 MiB decoded-image ceiling with
+overflow-safe dimension and channel calculations. SGI allocation failures
+are rejected before conversion, and PNG/JPEG anisotropic filtering is applied
+only after a successful mipmap upload. Very high-resolution source maps remain
+asset-tier material and are not all decoded into runtime memory at once.

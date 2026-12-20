@@ -26,6 +26,8 @@
 #include "grtexture.h"
 #include <algorithm>
 #include <limits>
+#include <new>
+#include "texture_limits.h"
 
 #include "grutil.h"
 
@@ -153,13 +155,40 @@ cgrSGIHeader::cgrSGIHeader(const char *fname, ssgTextureInfo* info)
         return;
     }
 
-    GLubyte *image = (GLubyte*)malloc( sizeof(GLubyte) * sgihdr->xsize*sgihdr->ysize*sgihdr->zsize );
+    if (!sdtexture::isSafeDecodedImage(sgihdr->xsize, sgihdr->ysize, sgihdr->zsize))
+    {
+        loadSGI_bool = false;
+        ulSetError(UL_WARNING, "SSG: SGI image dimensions exceed the decoded texture budget.");
+        return;
+    }
+
+    const size_t imageBytes = sdtexture::decodedImageBytes(
+        sgihdr->xsize, sgihdr->ysize, sgihdr->zsize);
+    GLubyte *image = (GLubyte*)malloc(imageBytes);
+    if (!image)
+    {
+        loadSGI_bool = false;
+        ulSetError(UL_WARNING, "SSG: Unable to allocate SGI image buffer.");
+        return;
+    }
     GLubyte *ptr = image;
 
-    unsigned char *rbuf = new unsigned char[sgihdr->xsize];
-    unsigned char *gbuf = (sgihdr->zsize>1) ? new unsigned char[sgihdr->xsize] : 0 ;
-    unsigned char *bbuf = (sgihdr->zsize>2) ? new unsigned char[sgihdr->xsize] : 0 ;
-    unsigned char *abuf = (sgihdr->zsize>3) ? new unsigned char[sgihdr->xsize] : 0 ;
+    unsigned char *rbuf = new (std::nothrow) unsigned char[sgihdr->xsize];
+    unsigned char *gbuf = (sgihdr->zsize > 1) ? new (std::nothrow) unsigned char[sgihdr->xsize] : NULL;
+    unsigned char *bbuf = (sgihdr->zsize > 2) ? new (std::nothrow) unsigned char[sgihdr->xsize] : NULL;
+    unsigned char *abuf = (sgihdr->zsize > 3) ? new (std::nothrow) unsigned char[sgihdr->xsize] : NULL;
+    if (!rbuf || (sgihdr->zsize > 1 && !gbuf) ||
+        (sgihdr->zsize > 2 && !bbuf) || (sgihdr->zsize > 3 && !abuf))
+    {
+        delete [] rbuf;
+        delete [] gbuf;
+        delete [] bbuf;
+        delete [] abuf;
+        free(image);
+        loadSGI_bool = false;
+        ulSetError(UL_WARNING, "SSG: Unable to allocate SGI row buffers.");
+        return;
+    }
 
     for (int y = 0 ; y < sgihdr->ysize ; y++) {
         int x ;
@@ -240,11 +269,11 @@ static void grFreeMipLevels(GLubyte *levels[20])
 
 bool grMakeMipMaps (GLubyte *image, int xsize, int ysize, int zsize, int mipmap)
 {
-    if (!image || xsize <= 0 || ysize <= 0 || zsize < 1 || zsize > 4)
+    if (!sdtexture::isSafeDecodedImage(xsize, ysize, zsize) || !image)
     {
         if (image)
             free(image);
-        ulSetError(UL_WARNING, "SSG: Invalid texture image dimensions or channel count.");
+        ulSetError(UL_WARNING, "SSG: Invalid or over-budget decoded texture image.");
         return false;
     }
 
@@ -447,6 +476,10 @@ bool grLoadPngTexture (const char *fname, ssgTextureInfo* info)
     if (!tex) {
         return false;
     }
+    if (!sdtexture::isSafeDecodedImage(w, h, 4)) {
+        free(tex);
+        return false;
+    }
 
     if (info) {
         info -> width  = w;
@@ -473,8 +506,8 @@ bool grLoadPngTexture (const char *fname, ssgTextureInfo* info)
 // #endif // _WIN32
 
     bool res = grMakeMipMaps(tex, w, h, 4, mipmap) == TRUE ? true : false;
-
-   doAnisotropicFiltering();
+    if (res)
+        doAnisotropicFiltering();
 
     return res;
 }
@@ -491,6 +524,10 @@ bool grLoadJpegTexture (const char *fname, ssgTextureInfo* info)
     if (!tex) {
         return false;
     }
+    if (!sdtexture::isSafeDecodedImage(w, h, 4)) {
+        free(tex);
+        return false;
+    }
 
     if (info) {
         info -> width  = w;
@@ -505,8 +542,8 @@ bool grLoadJpegTexture (const char *fname, ssgTextureInfo* info)
 
 
     bool res = grMakeMipMaps(tex, w, h, 4, mipmap) == TRUE ? true : false;
-
-    doAnisotropicFiltering();
+    if (res)
+        doAnisotropicFiltering();
 
     return res;
 }

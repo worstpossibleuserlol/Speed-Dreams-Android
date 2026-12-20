@@ -44,6 +44,25 @@ class TextureSamplingTests(unittest.TestCase):
         self.assertIn("std::numeric_limits<size_t>::max()", body)
         self.assertIn("zsize < 1 || zsize > 4", body)
 
+    def test_all_texture_formats_enforce_a_decoded_memory_budget(self):
+        text = self.text
+        self.assertIn("sdtexture::isSafeDecodedImage(sgihdr->xsize", text)
+        self.assertIn("sdtexture::isSafeDecodedImage(w, h, 4)", text)
+        self.assertIn("new (std::nothrow)", text)
+        limits = (ROOT / "engine/speed-dreams-code/src/modules/graphic/ssggraph/texture_limits.h").read_text(encoding="utf-8")
+        self.assertIn("MAX_DECODED_TEXTURE_BYTES = 256u * 1024u * 1024u", limits)
+        self.assertIn("std::numeric_limits<size_t>::max()", limits)
+
+    def test_anisotropy_is_only_set_after_successful_png_and_jpeg_upload(self):
+        for loader, next_loader in (("bool grLoadPngTexture", "bool grLoadJpegTexture"),
+                                    ("bool grLoadJpegTexture", "} // namespace ssggraph")):
+            start = self.text.index(loader)
+            end = self.text.index(next_loader, start + len(loader))
+            body = self.text[start:end]
+            call = body.index("doAnisotropicFiltering();")
+            success = body.index("if (res)", body.index("grMakeMipMaps"))
+            self.assertLess(success, call)
+
     def test_png_and_jpeg_keep_the_shared_filtering_path(self):
         self.assertEqual(self.text.count("doAnisotropicFiltering();"), 4)  # declaration plus three upload paths
 

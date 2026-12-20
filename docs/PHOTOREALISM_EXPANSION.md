@@ -323,3 +323,12 @@ their code, assets, tests and in-game evidence pass the acceptance rules above.
 - The GPU proxy-size fallback stops at 1×1 or after 20 attempts, frees
   unconsumed mip buffers, and returns a clean failure instead of shifting
   dimensions toward zero indefinitely.
+
+
+### Decoded texture memory budget
+- PNG, JPEG and SGI image paths share a 256 MiB per-image decoded-memory
+  ceiling and overflow-safe width × height × channel calculations.
+- SGI row/image allocations are checked before pixel conversion; failed
+  allocations abort texture loading without passing invalid buffers onward.
+- PNG/JPEG anisotropic filtering is now applied only after mipmap upload
+  succeeds.
