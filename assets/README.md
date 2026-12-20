@@ -18,7 +18,7 @@ This branch combines pinned visual source libraries with a license-filtered impo
 | Spectral GT RS | One detailed showcase sports car model | CC0-1.0; pinned commit |
 | Speed Dreams data | Engine-compatible baseline cars, tracks and data | Upstream project data; pinned separately |
 
-The original core catalog selects 100 material folders: 23 asphalt, 18 painted-metal, 30 tile and 29 terrain materials. Additional libraries expand stone, concrete, cockpit materials, roadside props and environment lighting. The source repositories contain their own maps, previews and license files.
+The Android runtime catalogue now selects exactly 200 CC0 material variants: 23 asphalt, 18 painted-metal, 30 tile, 29 terrain, 20 stone, 20 concrete, 20 plastic, 20 fabric and 20 wood. The Android downloader stages one 2K diffuse map for each selected material and records the source pin, file size and SHA-256 in a generated manifest. The source repositories also contain normal, roughness, AO, metalness and displacement maps; those additional channels are not all staged or wired into the live SSG renderer yet. HDRIs remain look-development sources rather than active runtime lighting.
 
 The visual source libraries collectively target a multi-gigabyte checkout. They are pinned as Git submodules rather than copied into the top-level Git history, so a normal clone remains small.
 
