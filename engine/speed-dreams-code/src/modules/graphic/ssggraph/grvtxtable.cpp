@@ -71,7 +71,8 @@ cgrVtxTable::cgrVtxTable (int nTexMaps,
 	// 		   ", si=%p, sn=%d, sl=%p, cl=%p)\n",
 	// 		   this, nTexMaps, tl, tl1, tl2, tl3, stripeIndex, numstripes, il, cl);
 
-	_nTexMaps = nTexMaps < 1 ? 1 : nTexMaps; // At least the one of the ssgVtxTable.
+	_nTexMaps = nTexMaps < 1 ? 1 :
+		(nTexMaps > NMaxTexMaps ? NMaxTexMaps : nTexMaps); // Bounded to stored texture arrays.
 
 	_mTexCoords[0] = tl1 ? tl1 : new ssgTexCoordArray();
 	_mTexCoords[0]->ref();
@@ -114,7 +115,8 @@ void cgrVtxTable::copy_from (cgrVtxTable *src, int clone_flags)
 {
 	ssgVtxTable::copy_from (src, clone_flags);
 
-	_nTexMaps = src->_nTexMaps;
+	_nTexMaps = src->_nTexMaps < 1 ? 1 :
+		(src->_nTexMaps > NMaxTexMaps ? NMaxTexMaps : src->_nTexMaps);
 
 	for (int nStInd = 0; nStInd < NMaxTexMaps-1; nStInd++)
 	{
@@ -163,25 +165,34 @@ ssgBase *cgrVtxTable::clone (int clone_flags)
 
 float *cgrVtxTable::getMultiTexCoord (int nStateInd, int nCoordInd)
 {
-	if (nCoordInd >= getNumTexCoords())
-		nCoordInd = getNumTexCoords()-1;
-	return (getNumTexCoords() <= 0) ? _ssgTexCoord00 : _mTexCoords[nStateInd]->get(nCoordInd);
+	const int numCoordinates = getNumTexCoords();
+	if (nStateInd < 0 || nStateInd >= NMaxTexMaps - 1 ||
+		nCoordInd < 0 || numCoordinates <= 0 ||
+		!_mTexCoords[nStateInd])
+		return _ssgTexCoord00;
+
+	if (nCoordInd >= numCoordinates)
+		nCoordInd = numCoordinates - 1;
+	return _mTexCoords[nStateInd]->get(nCoordInd);
 }
 
 cgrMultiTexState *cgrVtxTable::getMultiTexState (int nStateInd)
 {
-	return _mTexStates[nStateInd] ;
+	if (nStateInd < 0 || nStateInd >= NMaxTexMaps - 1)
+		return 0;
+	return _mTexStates[nStateInd];
 }
 
 void cgrVtxTable::setMultiTexState (int nStateInd, cgrMultiTexState *st)
 {
-	ssgDeRefDelete (_mTexStates[nStateInd]);
+	if (nStateInd < 0 || nStateInd >= NMaxTexMaps - 1)
+		return;
 
+	ssgDeRefDelete(_mTexStates[nStateInd]);
 	_mTexStates[nStateInd] = st;
 
-	if (_mTexStates[nStateInd]) {
+	if (_mTexStates[nStateInd])
 		_mTexStates[nStateInd]->ref();
-	}
 }
 
 void cgrVtxTable::draw_geometry_array ()

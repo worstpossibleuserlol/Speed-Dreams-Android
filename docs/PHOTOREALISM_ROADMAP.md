@@ -273,3 +273,10 @@ The car-part renderer validates its stored car index against the current
 vehicle count before reading per-car transform data. Shadow texture coordinates
 now use a finite projection helper that handles degenerate extents, while
 environment angles and distance offsets are made finite before matrix setup.
+
+
+### Multi-texture array safety
+The fixed-function SSG vertex table supports one base texture plus three
+secondary maps. Construction and cloning now clamp layer counts to that
+capacity, and its coordinate/state accessors validate both layer and
+coordinate indexes before reading or replacing fixed-size array entries.

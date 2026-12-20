@@ -360,3 +360,12 @@ their code, assets, tests and in-game evidence pass the acceptance rules above.
   texture centre when the projection extent is zero, reversed or invalid.
 - Environment rotation and distance offsets are protected from non-finite
   values before building fixed-function texture matrices.
+
+
+### Multi-texture array bounds
+- The SSG vertex table clamps requested texture layers to its four-map
+  capacity (one base map plus three secondary layers) during construction
+  and cloning.
+- Multi-texture coordinate/state accessors reject negative or out-of-range
+  layer indexes, reject negative coordinate indexes, and fall back safely
+  when a secondary coordinate array is absent.
