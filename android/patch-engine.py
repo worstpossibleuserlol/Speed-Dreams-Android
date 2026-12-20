@@ -393,10 +393,21 @@ def main() -> int:
     # Produce libmain.so for SDLActivity instead of an Android console executable.
     path = engine / "src/main/CMakeLists.txt"
     text = path.read_text(encoding="utf-8")
+    old_entry = "SD_ADD_EXECUTABLE(${_TARGET_NAME} ${_SOURCES})"
+    if old_entry not in text:
+        candidates = [
+            line.strip() for line in text.splitlines()
+            if "SD_ADD_EXECUTABLE(" in line and "_TARGET_NAME" in line
+        ]
+        if len(candidates) != 1:
+            raise RuntimeError(
+                f"Expected one Speed Dreams executable declaration in {path}; found {candidates!r}"
+            )
+        old_entry = candidates[0]
     text = replace_exact(
         path,
         text,
-        "SD_ADD_EXECUTABLE(${_TARGET_NAME} ${_SOURCES})",
+        old_entry,
         "IF(ANDROID)\n"
         "    ADD_LIBRARY(${_TARGET_NAME} SHARED ${_SOURCES})\n"
         "    SET_TARGET_PROPERTIES(${_TARGET_NAME} PROPERTIES\n"
