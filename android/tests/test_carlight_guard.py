@@ -11,7 +11,7 @@ class CarLightCapacityTests(unittest.TestCase):
         cls.text = SOURCE.read_text(encoding="utf-8")
 
     def body(self, signature, next_marker):
-        start = self.text.index(signature)
+        start = self.text.rindex(signature)
         end = self.text.index(next_marker, start)
         return self.text[start:end]
 
@@ -45,7 +45,9 @@ class CarLightCapacityTests(unittest.TestCase):
             "} // namespace ssggraph"
         )
         self.assertIn("!car || !theCarslight", update)
-        self.assertIn("car->index >= grCarLightCount", update)
+        index_guard = update.index("car->index >= grCarLightCount")
+        first_array_access = update.index("theCarslight[car->index]", index_guard)
+        self.assertLess(index_guard, first_array_access)
 
     def test_nonpositive_car_count_is_rejected(self):
         body = self.body("void grInitCarlight(int index)", "void grShutdownCarlight")
