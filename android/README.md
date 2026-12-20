@@ -40,31 +40,34 @@ No APK, native library build, device launch, touch-control test or renderer benc
 
 ## Enhanced texture integration
 
-The Android SSG track loader now enables a filename-based material substitution
-table for track AC3D textures. Recognized source names are routed to a curated
-2K colour/diffuse map from each of the four CC0 collections:
+The Android SSG track loader now consumes the shared `android/texture-materials.txt`
+manifest. It contains **100 verified CC0 2K diffuse maps** from the four pinned
+asset submodules:
 
-- asphalt / tarmac / road → Asphalt004
-- painted metal / steel / barrier / guardrail / fence → PaintedMetal003
-- tile / concrete / pavement / sidewalk / curb → Tiles005
-- mud → Poly Haven Muddy Tracks
-- gravel / rock / terrain → Poly Haven Rocky Gravel
-- dirt / sand / soil → Poly Haven Park Dirt
-- ground → Poly Haven Mud Forest
+- 23 asphalt materials
+- 18 painted-metal materials
+- 30 tile and concrete materials
+- 29 ground and terrain materials
 
-Unrecognized names keep their original textures. Markings, lines, arrows, logos,
-signs, decals, pit assets and tree/foliage/driver textures are explicitly left
-alone. The mappings are heuristics based on texture filename tokens; they should
-be refined against the packaged track-data inventory before release.
+CMake validates every manifest entry and stages exactly these 100 maps under
+`data/textures/sd-enhanced`. The selected diffuse payload is approximately
+377.8 MiB. The loader classifies source texture filenames and uses a stable
+FNV-1a hash to choose a repeatable material variant within the matching group.
+This spreads the collection across road, barrier, pavement and terrain surfaces
+without changing source asset files or physics values.
 
-CMake stages seven selected 2K material folders into
-`data/textures/sd-enhanced` and installs their JPG maps, including the
-companion normal, roughness, AO and displacement files where provided. The
-existing SSG fixed-function path currently loads the colour/diffuse map only:
-the companion PBR maps are packaged but **are not yet sampled by a normal-
-mapping/roughness shader**. Full PBR rendering is a separate renderer task.
+Markings, lines, arrows, logos, signs, decals, vegetation, driver and vehicle
+textures are left untouched. Unrecognized names retain their original texture.
+The mapping is still filename-based and must be checked against the actual
+track-data inventory before release.
 
-This integration is source-level only at this point. The Android NDK dependency
-stack, game-data package, APK build, on-device rendering, texture path lookup,
-and visual/performance validation remain outstanding. No successful Android
-build or in-game test is claimed.
+**Renderer boundary:** the legacy SSG fixed-function path currently samples the
+base-colour/diffuse map only. Normal, roughness, ambient-occlusion and
+displacement maps remain available in the pinned source submodules but are not
+staged or sampled by this runtime path yet. A normal-mapping/PBR shader is still
+a separate renderer task.
+
+The original `speed-dreams-data` submodule remains excluded, so this work does
+not add new car models, vehicle skins, track scenes or sky assets. It integrates
+the 100 selected surface-texture maps into the existing track loader. No APK,
+native build, on-device render or visual/performance test has been produced.
