@@ -41,9 +41,12 @@ file exists and that exactly 100 diffuse maps are staged.
   renderer has a shader path that consumes them.
 - The current material choice is filename-based and deterministic. It does not
   modify vehicle physics, grip coefficients or surface friction.
-- Vehicle models, vehicle skins, track geometry, skies and scene props are
-  part of the separate Speed Dreams data repository, which remains excluded
-  from this Android foundation branch.
+- The pinned `speed-dreams-data` submodule is now built and installed by the
+  Android CMake configuration. Its `data/config/downloadservers.xml` points
+  the built-in Downloads menu at the official asset feed. As checked on
+  2026-12-20, that feed listed 74 track packages and 92 car packages, about
+  3.2 GiB total. The game fetches selected packages on demand; they are not
+  bundled into this Git repository or APK.
 - No Android build or in-game visual verification has been performed yet.
 
 To populate the source directories after cloning, run:
