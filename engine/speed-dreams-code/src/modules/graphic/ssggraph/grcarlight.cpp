@@ -525,6 +525,10 @@ void grUpdateCarlight(tCarElt *car,class cGrPerspCamera *curCam, int disp)
 						(car->_lightCmd & RM_LIGHT_HEAD2) || wetWeatherLights)
 						DoDraw = true;
 					break;
+				case LIGHT_TYPE_REVERSE:
+					if (car->_gear == -1)
+						DoDraw = true;
+					break;
 				default:
 					break;
 

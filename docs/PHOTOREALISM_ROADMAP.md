@@ -189,3 +189,9 @@ Automatic low beams now also activate between 18:00 and 06:00 track-local
 time, based on TrackLocalInfo's seconds-from-midnight field. Invalid clock
 values are ignored. Wet-weather logic remains driven by discrete rain and
 standing-water levels; high beams remain driver controlled.
+
+
+### Reverse-light activation
+The existing pair of reverse-light billboards is now connected to the car's
+reverse gear state. They illuminate only while `_gear == -1`; the model's
+existing two reverse slots are used without adding new mesh requirements.

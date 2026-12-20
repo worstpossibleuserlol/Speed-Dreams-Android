@@ -267,3 +267,10 @@ their code, assets, tests and in-game evidence pass the acceptance rules above.
 - Invalid time values do not trigger the night rule; rain and standing-water
   triggers continue to use the discrete weather levels.
 - High beams remain driver-controlled.
+
+
+### Functional reverse lights
+- The two existing reverse-light slots now illuminate when the vehicle's
+  documented reverse gear value is active (`_gear == -1`).
+- Reverse lights turn off outside reverse; normal tail, brake and auto-low-beam
+  lighting remains controlled by its existing conditions.
