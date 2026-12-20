@@ -1,0 +1,77 @@
+name: Download official Speed Dreams content
+
+on:
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: "Content to download"
+        required: true
+        type: choice
+        options:
+          - all
+          - cars
+          - tracks
+        default: all
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/download-official-content.yml"
+      - "tools/import_speed_dreams_content.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: official-content-download-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Check out repository and pinned sources
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch, license-filter, download and verify official packs
+        shell: bash
+        run: |
+          set -euo pipefail
+          KIND="${{ inputs.kind || 'all' }}"
+          python3 tools/import_speed_dreams_content.py \
+            --kind "$KIND" \
+            --download \
+            --max-asset-size-mb 2048
+
+      - name: Enforce GitHub artifact size safety limit
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d assets/downloaded-content
+          TOTAL_BYTES=$(du -sb assets/downloaded-content | cut -f1)
+          TOTAL_GIB=$(awk -v n="$TOTAL_BYTES" 'BEGIN { printf "%.2f", n/1024/1024/1024 }')
+          echo "Verified download size: ${TOTAL_GIB} GiB"
+          if [ "$TOTAL_BYTES" -gt 9500000000 ]; then
+            echo "::error::Downloaded content exceeds the 9.5 GB artifact safety limit."
+            exit 1
+          fi
+          echo "TOTAL_BYTES=$TOTAL_BYTES" >> "$GITHUB_ENV"
+
+      - name: Upload verified car and track archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: speed-dreams-official-content-${{ github.run_number }}
+          path: |
+            assets/downloaded-content/
+            assets/catalogs/official-content.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
