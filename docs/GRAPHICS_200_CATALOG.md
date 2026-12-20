@@ -20,7 +20,14 @@ selector supports all nine categories.
 | Wood | 20 | [ambientcg wood](https://github.com/zuujis-cc0/ambientcg-materials-wood/tree/570ac46375400284215a535b863f34044aa6acde) |
 | **Total** | **200** | |
 
-## What is actually included
+## Additional official game content
+
+The official-content importer independently verified **147** package entries:
+**73 car packages and 74 track packages**. It skipped 19 entries that did
+not pass the repository's inclusion checks. The verified download set was
+2.86 GiB and was uploaded as a GitHub Actions artifact; the asset-release
+workflow also completed its own import step and included available downloads
+in the chunked bundle.
 
 - The manifest points to real 2K diffuse texture files in the pinned source
   trees; the 100 new entries were checked against those trees before commit.
@@ -32,8 +39,10 @@ selector supports all nine categories.
 
 ## Important implementation boundary
 
-The 200 entries are a verified content catalogue, not 200 completed
-renderer features or 200 drivable cars. The current SSG selector is an
+The 200 entries are a verified material catalogue, not 200 completed
+renderer features or 200 drivable cars. The separately verified 73 car and
+74 track package entries are additional content, not a claim that all 147
+have been converted to Android-ready runtime assets. The current SSG selector is an
 optional diffuse-map replacement path. Normal, roughness, AO, displacement,
 metalness, HDRI lighting, car clearcoat and wet reflections still need
 runtime material staging and renderer integration. The Gradle app shell also
