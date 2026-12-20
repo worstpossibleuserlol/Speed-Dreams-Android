@@ -57,6 +57,16 @@ class OfficialContentInstallerTests(unittest.TestCase):
                 install_manifest(manifest, root / "data")
             self.assertFalse((root / "escape.txt").exists())
 
+    def test_rejects_unsafe_manifest_package_directory(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            archive = root / "demo.archive"
+            with zipfile.ZipFile(archive, "w") as bundle:
+                bundle.writestr("car.xml", "<car/>")
+            manifest = self.make_manifest(root, archive, directory="../escape")
+            with self.assertRaises(InstallError):
+                install_manifest(manifest, root / "data")
+
     def test_rejects_duplicate_package_paths(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
