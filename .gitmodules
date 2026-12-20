@@ -1,0 +1,3 @@
+[submodule "assets/vendor/polyhaven-stone"]
+	path = assets/vendor/polyhaven-stone
+	url = https://github.com/zuujis-cc0/polyhaven-textures-stone-4.git
