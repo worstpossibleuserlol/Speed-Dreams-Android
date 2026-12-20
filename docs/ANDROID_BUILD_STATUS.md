@@ -67,3 +67,21 @@ native 12K assets.
 
 These are design targets, not measured compatibility claims. The earlier APK
 was build-verified but has not been installed or profiled on a physical device.
+
+
+## Expansion archive packaging
+
+The complete base data, imported cars/tracks and CC0 material maps are packaged
+as a ZIP64 Android expansion archive instead of being embedded in the APK.
+This avoids the Android APK ZIP32 4 GiB central-directory limit without
+dropping content. The build artifact now contains:
+
+- `app-debug.apk` — ARM64 application and native engine libraries.
+- `main.1.org.speed_dreams.android.obb` — full game data and texture pack.
+- `main.1.org.speed_dreams.android.obb.sha256` — archive checksum.
+
+For a manual sideload, install the APK, create
+`Android/obb/org.speed_dreams.android/` on shared storage, copy the OBB there,
+then launch the app. The first-run installer validates ZIP entries and extracts
+the data into app-private storage before launching SDL. The OBB and APK must be
+kept together for a clean install.

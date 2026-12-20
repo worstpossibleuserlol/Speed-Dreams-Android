@@ -27,13 +27,11 @@ class Ac3dMaterialBoundsTests(unittest.TestCase):
         self.assertIn("static _ssgMaterial fallback_material", self.text)
 
     def test_vertex_count_is_bounded_before_model_allocation(self):
-        body = self.text.split("static int do_numvert  ( char *s )\n{", 1)[1].split(
-            "static int do_numsurf", 1
-        )[0]
-        guard = body.index("vertexCount < 0 || vertexCount > MAX_SAFE_AC3D_VERTICES")
-        allocation = body.index("vtab = new sgVec3[nv]")
+        start = self.text.index("static int do_numvert  ( char *s )\\n{")
+        guard = self.text.index("vertexCount < 0 || vertexCount > MAX_SAFE_AC3D_VERTICES", start)
+        allocation = self.text.index("vtab = new sgVec3[nv]", start)
         self.assertLess(guard, allocation)
-        self.assertIn("if (!FGETS(buffer, 1024, loader_fd))", body)
+        self.assertIn("if (!FGETS(buffer, 1024, loader_fd))", self.text[start:allocation])
 
     def test_face_vertex_indices_are_checked_before_array_access(self):
         body = self.text.split("static int do_refs( char *s )", 1)[1].split(

@@ -83,7 +83,7 @@ jobs:
 
       - name: Test content installer and wet-surface model
         run: |
-          python3 -m py_compile tools/install_speed_dreams_content.py
+          python3 -m py_compile tools/install_speed_dreams_content.py android/package-game-data-obb.py
           python3 tools/validate_photorealism_expansion.py docs/PHOTOREALISM_EXPANSION_1000.md
           python3 -m unittest discover -s android/tests -p 'test_*.py' -v
           g++ -std=c++11 -Wall -Wextra -Werror \
@@ -198,16 +198,23 @@ jobs:
           for library in libmain.so libGL.so ssggraph.so snddefault.so simuv5.so legacymenu.so dandroid.so libc++_shared.so; do
             grep -q "lib/arm64-v8a/$library" apk-contents.txt
           done
-          grep -q "assets/speed-dreams-data/textures/sd-enhanced/MANIFEST.json" apk-contents.txt
-          unzip -p "$apk" assets/speed-dreams-data/textures/sd-enhanced/MANIFEST.json > material-manifest.json
-          python - <<'PY'
-          import json
-          with open("material-manifest.json", encoding="utf-8") as stream:
-              manifest = json.load(stream)
-          assert manifest["count"] == 200, manifest.get("count")
-          assert len(manifest["materials"]) == 200
-          print("Verified 200 CC0 material maps in the APK.")
+          obb="android/app/build/outputs/expansion/main.1.org.speed_dreams.android.obb"
+          test -s "$obb"
+          python - "$obb" <<'PY'
+          import json, pathlib, sys, zipfile
+          path = pathlib.Path(sys.argv[1])
+          with zipfile.ZipFile(path) as archive:
+              assert archive.testzip() is None, "OBB CRC check failed"
+              manifest = json.loads(archive.read(
+                  "speed-dreams-data/textures/sd-enhanced/MANIFEST.json"))
+              assert manifest["count"] == 200, manifest.get("count")
+              assert len(manifest["materials"]) == 200
+              assert "speed-dreams-data/cars" in archive.namelist()
+              assert "speed-dreams-data/tracks" in archive.namelist()
+          print(f"Verified ZIP64 game-data expansion: {path.stat().st_size} bytes")
+          print("Verified 200 CC0 materials plus cars and tracks in expansion.")
           PY
+          sha256sum "$obb" > "$obb.sha256"
           zipalign="$(find "$ANDROID_HOME/build-tools" -type f -name zipalign -print -quit)"
           test -n "$zipalign"
           "$zipalign" -c -P 16 4 "$apk"
@@ -237,6 +244,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: speed-dreams-android-shell-arm64
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: |
+            android/app/build/outputs/apk/debug/*.apk
+            android/app/build/outputs/expansion/*.obb
+            android/app/build/outputs/expansion/*.sha256
           if-no-files-found: error
           retention-days: 14

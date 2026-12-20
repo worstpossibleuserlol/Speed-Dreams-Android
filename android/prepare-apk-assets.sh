@@ -3,8 +3,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_DIR="${ROOT}/build/android-engine-arm64"
 DATA_SOURCE="${ROOT}/assets/vendor/speed-dreams-data"
-ASSET_ROOT="${ROOT}/android/app/src/main/assets"
-DATA_DEST="${ASSET_ROOT}/speed-dreams-data"
+DATA_DEST="${ROOT}/build/android-game-data"
 
 [[ -d "${DATA_SOURCE}/data" ]] || { echo "Pinned base data missing: ${DATA_SOURCE}/data" >&2; exit 2; }
 [[ -d "${BUILD_DIR}" ]] || { echo "Native build output missing: ${BUILD_DIR}" >&2; exit 2; }
@@ -87,4 +86,7 @@ for material in manifest["materials"]:
 print(f"Verified all {checked} staged material maps for 200 materials.")
 PY
 
-echo "Staged $(find "${DATA_DEST}" -type f | wc -l) base-data files."
+echo "Staged $(find "${DATA_DEST}" -type f | wc -l) game-data files."
+python3 "${ROOT}/android/package-game-data-obb.py" \
+    --data-dir "${DATA_DEST}" \
+    --output "${ROOT}/android/app/build/outputs/expansion/main.1.org.speed_dreams.android.obb"
