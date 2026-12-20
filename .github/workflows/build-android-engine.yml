@@ -148,7 +148,7 @@ jobs:
           apk="$(find android/app/build/outputs/apk/debug -type f -name '*.apk' -print -quit)"
           test -s "$apk"
           unzip -l "$apk" > apk-contents.txt
-          for library in libmain.so libGL.so ssggraph.so snddefault.so simuv5.so legacymenu.so libc++_shared.so; do
+          for library in libmain.so libGL.so ssggraph.so snddefault.so simuv5.so legacymenu.so dandroid.so libc++_shared.so; do
             grep -q "lib/arm64-v8a/$library" apk-contents.txt
           done
           grep -q "assets/speed-dreams-data/sd-enhanced/MANIFEST.json" apk-contents.txt
