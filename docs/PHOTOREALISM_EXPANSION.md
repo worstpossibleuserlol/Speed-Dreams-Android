@@ -61,6 +61,20 @@ it is not a glass refraction or physically simulated fluid solver.
   arrays. Malformed or oversized model files are rejected rather than allowed
   to corrupt adjacent memory.
 
+### Large-content Android packaging
+- The full base game data, 73-car / 74-track import, 200 material catalogue,
+  and companion PBR channel maps are staged outside the APK and packaged in a
+  ZIP64 expansion archive. This avoids the APK's ZIP32 4 GiB entry limit
+  without silently dropping content.
+- The sideload pair is the ARM64 APK plus
+  `main.1.org.speed_dreams.android.obb`; the latter includes a SHA-256
+  sidecar. First launch extracts into a staging directory, validates each
+  entry's path, declared size, duplicate name and CRC, then atomically
+  activates the installed data directory.
+- CI checks the archive contents, CRCs, checksum sidecar, official cars and
+  tracks, and the 200-material manifest. Runtime installation still needs
+  validation on a physical Android device.
+
 ### Android shell UI
 - The first-run installer has a branded title, edition subtitle, clearer
   install status and a tinted progress indicator.

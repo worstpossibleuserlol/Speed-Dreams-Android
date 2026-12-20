@@ -15,6 +15,9 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Enumeration;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -126,12 +129,14 @@ public final class BootstrapActivity extends Activity {
         int entries = 0;
         try (ZipFile zip = new ZipFile(archive)) {
             Enumeration<? extends ZipEntry> items = zip.entries();
+            Set<String> seenPaths = new HashSet<>();
             byte[] buffer = new byte[64 * 1024];
             while (items.hasMoreElements()) {
                 ZipEntry entry = items.nextElement();
                 if (++entries > 100000) throw new IOException("Expansion has too many entries.");
                 String name = entry.getName();
-                if (name.startsWith("/") || name.contains("..") || name.contains("\\"))
+                if (name.startsWith("/") || name.contains("..") || name.indexOf(92) >= 0
+                    || name.indexOf(0) >= 0 || !seenPaths.add(name))
                     throw new IOException("Unsafe expansion path: " + name);
                 String prefix = "speed-dreams-data/";
                 if (!name.startsWith(prefix)) throw new IOException("Unexpected expansion root.");
@@ -154,6 +159,7 @@ public final class BootstrapActivity extends Activity {
                 File parent = target.getParentFile();
                 if (parent != null && !parent.isDirectory() && !parent.mkdirs())
                     throw new IOException("Cannot create " + parent);
+                CRC32 crc = new CRC32();
                 try (InputStream input = zip.getInputStream(entry);
                      FileOutputStream output = new FileOutputStream(target)) {
                     long written = 0;
@@ -161,9 +167,12 @@ public final class BootstrapActivity extends Activity {
                     while ((count = input.read(buffer)) != -1) {
                         written += count;
                         if (written > declared) throw new IOException("Entry exceeds declared size.");
+                        crc.update(buffer, 0, count);
                         output.write(buffer, 0, count);
                     }
                     if (written != declared) throw new IOException("Truncated expansion entry: " + name);
+                    if (crc.getValue() != entry.getCrc())
+                        throw new IOException("Expansion checksum mismatch: " + name);
                     output.getFD().sync();
                 }
             }
