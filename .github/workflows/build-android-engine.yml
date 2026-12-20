@@ -123,6 +123,14 @@ jobs:
           git -C "$VCPKG_ROOT" checkout --quiet --detach "$VCPKG_COMMIT"
           "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
 
+      - name: Restore pinned Android ARM64 vcpkg packages
+        uses: actions/cache@v4
+        with:
+          path: vcpkg_installed/arm64-android
+          key: android-vcpkg-${{ runner.os }}-ndk-27.2.12479018-${{ hashFiles('vcpkg.json', 'android/vcpkg-triplets/**', 'android/vcpkg-overlay-ports/**') }}
+          restore-keys: |
+            android-vcpkg-${{ runner.os }}-ndk-27.2.12479018-
+
       - name: Build pinned Android ARM64 dependencies
         run: |
           "$VCPKG_ROOT/vcpkg" install \

@@ -585,6 +585,43 @@ ENDMACRO(ADD_SDL2_MIXER_LIBRARY TARGET)"""
     )
     staged[path] = text
 
+    # Legacy robot modules still arrive with desktop paths such as
+    # <libdir>/drivers/dandroid/dandroid.so. Android stores JNI libraries flat
+    # in nativeLibraryDir, so resolve the basename when the nested path is absent.
+    loadAnchor = """linuxModLoad(unsigned int /* gfid */, const char *sopath, tModList **modlist)
+{
+\ttSOHandle handle;
+\ttModList* curMod;
+"""
+    loadReplacement = loadAnchor + """#if defined(__ANDROID__)
+\tchar flatModulePath[SOPathLenMax];
+\tconst char* flatModuleName = strrchr(sopath, '/');
+\tflatModuleName = flatModuleName ? flatModuleName + 1 : sopath;
+\tsnprintf(flatModulePath, sizeof(flatModulePath), "%s%s", GfLibDir(), flatModuleName);
+\tif (!GfFileExists(sopath) && GfFileExists(flatModulePath))
+\t\tsopath = flatModulePath;
+#endif
+"""
+    text = replace_exact(path, text, loadAnchor, loadReplacement)
+
+    infoAnchor = """linuxModInfo(unsigned int /* gfid */, const char *sopath, tModList **modlist)
+{
+\ttSOHandle handle;
+\ttModList *curMod;
+\tint       infoSts = 0;
+"""
+    infoReplacement = infoAnchor + """#if defined(__ANDROID__)
+\tchar flatModulePath[SOPathLenMax];
+\tconst char* flatModuleName = strrchr(sopath, '/');
+\tflatModuleName = flatModuleName ? flatModuleName + 1 : sopath;
+\tsnprintf(flatModulePath, sizeof(flatModulePath), "%s%s", GfLibDir(), flatModuleName);
+\tif (!GfFileExists(sopath) && GfFileExists(flatModulePath))
+\t\tsopath = flatModulePath;
+#endif
+"""
+    text = replace_exact(path, text, infoAnchor, infoReplacement)
+    staged[path] = text
+
     # Android extracts no plug-ins to writable app storage. The app's
     # arm64-v8a JNI directory already contains every engine .so. Preserve the
     # standard module path first, then fall back to the flat nativeLibraryDir.
