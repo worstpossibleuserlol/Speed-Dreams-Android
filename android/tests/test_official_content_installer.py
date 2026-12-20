@@ -1,9 +1,12 @@
 import hashlib
 import json
 import tempfile
+import sys
 import unittest
 import zipfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
 from install_speed_dreams_content import InstallError, install_manifest
 
