@@ -72,12 +72,12 @@ cmake -S "${ROOT}/android" -B "${BUILD_DIR}" -G Ninja \
 cmake --build "${BUILD_DIR}" --parallel "${BUILD_JOBS:-2}"
 
 echo "Native Android shared-library outputs:"
-find "\${BUILD_DIR}" -type f \
+find "${BUILD_DIR}" -type f \
     \( -name 'libmain.so' -o -name 'libGL.so' -o -name 'ssggraph.so' -o -name 'snddefault.so' \
        -o -name 'simuv5.so' -o -name 'legacymenu.so' \) -print
 for library in libmain.so libGL.so ssggraph.so snddefault.so simuv5.so legacymenu.so; do
-    find "\${BUILD_DIR}" -type f -name "\${library}" -print -quit | grep -q . || {
-        echo "Missing required Android library: \${library}" >&2
+    find "${BUILD_DIR}" -type f -name "${library}" -print -quit | grep -q . || {
+        echo "Missing required Android library: ${library}" >&2
         exit 1
     }
 done
