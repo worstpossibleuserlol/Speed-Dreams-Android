@@ -27,6 +27,27 @@ def replace_exact(path: Path, text: str, old: str, new: str, expected: int = 1) 
     return text.replace(old, new)
 
 
+def replace_texture_function(path: Path, text: str, new: str) -> str:
+    """Upgrade either the untouched loader or the earlier Android texture patch."""
+    signature = "const char* grssgLoaderOptions::mapTexture(const char* pszSrcFileName) const"
+    if text.count(new) >= 1:
+        return text
+    if text.count(signature) != 1:
+        raise RuntimeError(f"Expected one mapTexture function in {path}")
+    start = text.index(signature)
+    end = text.find("\n}", start)
+    if end < 0:
+        raise RuntimeError(f"Could not find the end of mapTexture in {path}")
+    current = text[start:end + 2]
+    baseline_marker = "return iterTex != iterTex.end() ? iterTex->second.c_str() : pszSrcFileName;"
+    earlier_android_marker = "_autoMappedTexture = target;"
+    if baseline_marker not in current and earlier_android_marker not in current:
+        raise RuntimeError(
+            f"Unexpected mapTexture implementation in {path}; refusing an unverified replacement"
+        )
+    return text[:start] + new + text[end + 2:]
+
+
 def load_texture_manifest(path: Path) -> dict[str, list[str]]:
     """Load and validate the shared 100-material manifest."""
     groups: dict[str, list[str]] = {
@@ -404,7 +425,7 @@ bool grssgLoaderOptions::textureMapping() const"""
     return iterTex != _mapTextures.end() ? iterTex->second.c_str() : pszSrcFileName;
 }"""
     new = render_map_texture_function(material_groups)
-    text = replace_exact(path, text, old, new)
+    text = replace_texture_function(path, text, new)
     staged[path] = text
 
     path = engine / "src/modules/graphic/ssggraph/grmain.cpp"
