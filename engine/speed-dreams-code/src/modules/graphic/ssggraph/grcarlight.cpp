@@ -219,6 +219,9 @@ ssgBranch *CarlightCleanupAnchor;
 
 void grInitCarlight(int index)
 {
+	if (theCarslight || CarlightCleanupAnchor)
+		grShutdownCarlight();
+
 	char buf[256];
 	int i = 0;
 	if (index <= 0)
@@ -472,7 +475,8 @@ void grUpdateCarlight(tCarElt *car,class cGrPerspCamera *curCam, int disp)
 void grUpdateCarlight(tCarElt *car,class cGrPerspCamera *curCam, int disp)
 {
 	if (!car || !theCarslight || car->index < 0 ||
-		car->index >= grCarLightCount)
+		car->index >= grCarLightCount ||
+		!theCarslight[car->index].lightAnchor)
 		return;
 
 	int i = 0;

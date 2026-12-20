@@ -49,6 +49,21 @@ class CarLightCapacityTests(unittest.TestCase):
         first_array_access = update.index("theCarslight[car->index]", index_guard)
         self.assertLess(index_guard, first_array_access)
 
+    def test_reinitialization_shuts_down_previous_light_table(self):
+        body = self.body("void grInitCarlight(int index)", "void grShutdownCarlight")
+        cleanup = body.index("grShutdownCarlight();")
+        allocation = body.index("malloc(sizeof(tgrCarlight)")
+        self.assertLess(cleanup, allocation)
+
+    def test_update_rejects_missing_per_car_anchor(self):
+        body = self.body(
+            "void grUpdateCarlight(tCarElt *car,class cGrPerspCamera *curCam, int disp)",
+            "} // namespace ssggraph"
+        )
+        self.assertIn("!theCarslight[car->index].lightAnchor", body)
+        self.assertLess(body.index("!theCarslight[car->index].lightAnchor"),
+                        body.index("theCarslight[car->index].numberCarlight"))
+
     def test_nonpositive_car_count_is_rejected(self):
         body = self.body("void grInitCarlight(int index)", "void grShutdownCarlight")
         guard = body.index("if (index <= 0)")
