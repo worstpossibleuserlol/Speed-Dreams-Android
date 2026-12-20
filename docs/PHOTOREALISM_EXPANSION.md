@@ -189,3 +189,12 @@ their code, assets, tests and in-game evidence pass the acceptance rules above.
   on its existing four-layer setting.
 - Inputs are clamped and non-finite brake values cannot increase glow.
 - A standalone C++ test covers off, partial, full, handbrake and invalid input.
+
+
+### AC3D numeric validation
+- Vertex coordinates are rejected if non-finite or outside a conservative
+  model-space bound before model bounds are calculated.
+- Vertex normals and transformed UV channels reject NaN/infinity; UV values
+  are bounded before insertion into SSG arrays.
+- Regression checks verify both validation paths execute before geometry
+  transforms or array insertion.

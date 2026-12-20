@@ -121,3 +121,11 @@ The existing brake-light billboards now scale their additive-looking glow from
 one to four draw layers based on brake and handbrake demand. Non-brake lights
 retain the existing draw count. The helper clamps invalid input and is covered
 by a small standalone unit test.
+
+
+### Numeric geometry safety
+The AC3D loader rejects non-finite vertex positions/normals and unreasonable
+model-space magnitudes before calculating model bounds. All parsed UV channels
+are checked after texture repeat/offset transforms and before insertion into
+SSG arrays. This closes a class of malformed-input rendering failures without
+changing valid model geometry.

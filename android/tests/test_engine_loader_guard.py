@@ -54,6 +54,24 @@ class Ac3dMaterialBoundsTests(unittest.TestCase):
         allocation = body.index("new ssgVertexArray(totalnv)", guard)
         self.assertLess(guard, allocation)
 
+    def test_vertex_coordinates_reject_nonfinite_and_extreme_values(self):
+        body = self.body("static int do_numvert  ( char *s )", "static int do_numsurf")
+        guard = body.index("!std::isfinite(vtab[i][axis])")
+        bound = body.index("std::fabs(vtab[i][axis]) > 1.0e7f", guard)
+        transform = body.index("vtab[i][1] = -vtab[i][2]", bound)
+        self.assertLess(guard, transform)
+        self.assertLess(bound, transform)
+        self.assertIn("!std::isfinite(ntab[i][axis])", body)
+
+    def test_texture_coordinates_are_validated_before_ssg_array_insertion(self):
+        body = self.body("static int do_refs( char *s )", "static int do_kids")
+        guard = body.index("!std::isfinite(value)")
+        bound = body.index("std::fabs(value) > 1.0e6f", guard)
+        insert = body.index("tlist->add ( tc )", bound)
+        self.assertLess(guard, insert)
+        self.assertLess(bound, insert)
+        self.assertIn("if (loader_failed)", body[bound:insert])
+
     def test_embedded_data_buffer_ownership_is_preserved(self):
         body = self.body("static int do_data     ( char *s )", "#define NOTEXTURE")
         transfer = body.index("current_options->createBranch(current_data)")

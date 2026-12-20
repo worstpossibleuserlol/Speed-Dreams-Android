@@ -41,6 +41,7 @@
 #include <zlib.h> // gz*
 #include <plib/ssg.h>
 #include <cctype>
+#include <cmath>
 
 #include "grutil.h"
 #include "grloadac.h"
@@ -952,6 +953,24 @@ static int do_numvert  ( char *s )
       ntab[i][2] = tmpNormal;
     }
 
+    // Reject non-finite or implausibly large model-space values before
+    // they can poison bounds, transforms or renderer vertex arrays.
+    for (int axis = 0; axis < 3; ++axis)
+    {
+      if (!std::isfinite(vtab[i][axis]) || std::fabs(vtab[i][axis]) > 1.0e7f)
+      {
+        ulSetError(UL_FATAL, "ac_to_gl: invalid or excessive vertex coordinate.");
+        loader_failed = true;
+        return PARSE_CONT;
+      }
+      if (usenormal && !std::isfinite(ntab[i][axis]))
+      {
+        ulSetError(UL_FATAL, "ac_to_gl: non-finite vertex normal.");
+        loader_failed = true;
+        return PARSE_CONT;
+      }
+    }
+
     const float tmpVertex = vtab[i][1];
     vtab[i][1] = -vtab[i][2];
     vtab[i][2] = tmpVertex;
@@ -1110,6 +1129,28 @@ static int do_refs( char *s )
         tc[1] *= texrep[1] ;
         tc[0] += texoff[0] ;
         tc[1] += texoff[1] ;
+
+        // Validate every active UV channel after repeat/offset have been
+        // applied, preventing NaN/Inf and huge values entering SSG arrays.
+        const sgVec2* coordinates[] = {&tc, &tc1, &tc2, &tc3};
+        for (unsigned int channel = 0;
+             channel < sizeof(coordinates) / sizeof(coordinates[0]); ++channel)
+        {
+          for (int component = 0; component < 2; ++component)
+          {
+            const float value = (*coordinates[channel])[component];
+            if (!std::isfinite(value) || std::fabs(value) > 1.0e6f)
+            {
+              ulSetError(UL_FATAL, "ac_to_gl: invalid or excessive texture coordinate.");
+              loader_failed = true;
+              break;
+            }
+          }
+          if (loader_failed)
+            break;
+        }
+        if (loader_failed)
+          break;
 
         tlist->add ( tc ) ;
         t0tab[vtx][0]=tc[0];
