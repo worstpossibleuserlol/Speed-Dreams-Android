@@ -33,9 +33,9 @@ This avoids pretending that an OpenGL ES context alone makes the existing deskto
 
 ## Current limits — not yet a playable Android build
 
-The engine's Android dependency set is not yet vendored/built here. SDL2, SDL2_mixer, PLIB, OpenAL, Ogg/Vorbis, ENet, PNG/JPEG, zlib and CURL still need Android-compatible builds or package configs. The initial CMake profile keeps OSG off until its OpenSceneGraph dependency is ported. Game data is also not bundled, so `SD_ASSUME_DATADIR` permits compilation configuration but does not make the game runnable.
+The Android dependency set is still incomplete: SDL2, SDL2_mixer, PLIB, OpenAL, Ogg/Vorbis, ENet, PNG/JPEG, zlib and CURL still need verified Android-compatible builds or package configurations. The initial profile keeps OSG off until its OpenSceneGraph dependency is ported. The pinned base-data submodule is now included in the CMake build, and optional additional cars/tracks are available through the official in-game Downloads database.
 
-No APK, native library build, device launch, touch-control test or renderer benchmark has been produced by this commit. Those are explicit next validation gates.
+No APK, native library build, device launch, touch-control test or renderer benchmark has been produced. The texture selector and installation paths still need a native build and an in-game visual check.
 
 
 ## Enhanced texture integration
@@ -77,9 +77,7 @@ packages** (about **3.2 GiB** in total). Those optional archives are fetched by
 the game when selected; they are not copied into this Git repository or forced
 into an APK.
 
-The 100 diffuse maps are staged in the build tree under
-`data/textures/sd-enhanced` and installed at
+The 100 maps install under
 `${CMAKE_INSTALL_DATADIR}/games/speed-dreams-2/textures/sd-enhanced`, matching
-the engine's data directory. It integrates
-the 100 selected surface-texture maps into the existing track loader. No APK,
-native build, on-device render or visual/performance test has been produced.
+the engine data directory. No APK or native build has been produced yet, and
+on-device rendering and performance remain unverified.
