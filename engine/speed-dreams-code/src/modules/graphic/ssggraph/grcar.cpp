@@ -42,6 +42,131 @@ static int grCarIndex;
 
 static ssgSimpleState *brakeState = NULL;
 static ssgSimpleState *commonState = NULL;
+static ssgSimpleState *undertrayState = NULL;
+static ssgSimpleState *undertrayRibState = NULL;
+
+static ssgSimpleState *
+grGetUndertrayState(bool rib)
+{
+    ssgSimpleState *&state = rib ? undertrayRibState : undertrayState;
+    if (!state)
+    {
+        state = new ssgSimpleState;
+        state->ref();
+        state->enable(GL_LIGHTING);
+        state->disable(GL_TEXTURE_2D);
+        state->setColourMaterial(GL_AMBIENT_AND_DIFFUSE);
+        state->setMaterial(GL_SPECULAR, rib ? 0.035f : 0.11f,
+                          rib ? 0.04f : 0.12f, rib ? 0.045f : 0.13f, 1.0f);
+        state->setShininess(rib ? 8.0f : 18.0f);
+    }
+    return state;
+}
+
+/*
+ * Small model-relative aero floor and diffuser rails. It uses each vehicle's
+ * actual wheel centers and tire radii, so it scales with the model's wheelbase
+ * and track instead of assuming one universal car size.
+ */
+static void
+grAddUnderbodyDetail(ssgTransform *carTransform, tCarElt *car)
+{
+    if (!carTransform || !car)
+        return;
+
+    const tWheel *wheels = car->priv.wheel;
+    const int frontRight = FRNT_RGT;
+    const int frontLeft = FRNT_LFT;
+    const int rearRight = REAR_RGT;
+    const int rearLeft = REAR_LFT;
+
+    const tdble frontX = (wheels[frontRight].relPos.x + wheels[frontLeft].relPos.x) * 0.5;
+    const tdble rearX = (wheels[rearRight].relPos.x + wheels[rearLeft].relPos.x) * 0.5;
+    tdble xMin = MIN(frontX, rearX) + 0.16;
+    tdble xMax = MAX(frontX, rearX) - 0.16;
+
+    const tdble leftY = (wheels[frontLeft].relPos.y + wheels[rearLeft].relPos.y) * 0.5;
+    const tdble rightY = (wheels[frontRight].relPos.y + wheels[rearRight].relPos.y) * 0.5;
+    tdble yMin = MIN(leftY, rightY) + 0.17;
+    tdble yMax = MAX(leftY, rightY) - 0.17;
+
+    tdble roadClearanceZ = 1.0e9;
+    for (int i = 0; i < 4; ++i)
+    {
+        const tdble wheelRadius = car->_rimRadius(i) + car->_tireHeight(i);
+        roadClearanceZ = MIN(
+            roadClearanceZ,
+            wheels[i].relPos.z - wheelRadius + 0.10);
+    }
+
+    if (xMax - xMin < 0.65 || yMax - yMin < 0.45 ||
+        !std::isfinite(roadClearanceZ))
+        return;
+
+    sgVec3 normal = {0.0f, 0.0f, -1.0f};
+    sgVec4 plateColour = {0.065f, 0.075f, 0.085f, 1.0f};
+    ssgVertexArray *vertices = new ssgVertexArray(4);
+    ssgNormalArray *normals = new ssgNormalArray(1);
+    ssgColourArray *colours = new ssgColourArray(1);
+
+    sgVec3 vertex;
+    vertex[0] = static_cast<float>(xMin);
+    vertex[1] = static_cast<float>(yMin);
+    vertex[2] = static_cast<float>(roadClearanceZ);
+    vertices->add(vertex);
+    vertex[0] = static_cast<float>(xMax);
+    vertex[1] = static_cast<float>(yMin);
+    vertices->add(vertex);
+    vertex[0] = static_cast<float>(xMin);
+    vertex[1] = static_cast<float>(yMax);
+    vertices->add(vertex);
+    vertex[0] = static_cast<float>(xMax);
+    vertex[1] = static_cast<float>(yMax);
+    vertices->add(vertex);
+    normals->add(normal);
+    colours->add(plateColour);
+
+    ssgVtxTable *floor = new ssgVtxTable(
+        GL_TRIANGLE_STRIP, vertices, normals, NULL, colours);
+    floor->setCullFace(0);
+    floor->setState(grGetUndertrayState(false));
+    DBG_SET_NAME(floor, "AeroUndertray", car->index, -1);
+    carTransform->addKid(floor);
+
+    // Four shallow runners break up the flat silhouette from low camera angles.
+    const tdble width = (yMax - yMin);
+    const tdble runnerOffsets[] = {-0.34, -0.12, 0.12, 0.34};
+    for (int runner = 0; runner < 4; ++runner)
+    {
+        const tdble centerY = (yMin + yMax) * 0.5 + width * runnerOffsets[runner];
+        const tdble halfWidth = (runner == 0 || runner == 3) ? 0.025 : 0.018;
+        const tdble baseZ = roadClearanceZ + 0.018 + (runner == 0 || runner == 3 ? 0.0 : 0.006);
+        ssgVertexArray *ribVertices = new ssgVertexArray(4);
+        ssgNormalArray *ribNormals = new ssgNormalArray(1);
+        ssgColourArray *ribColours = new ssgColourArray(1);
+        sgVec4 ribColour = {0.025f, 0.03f, 0.035f, 1.0f};
+
+        vertex[0] = static_cast<float>(xMin + 0.12);
+        vertex[1] = static_cast<float>(centerY - halfWidth);
+        vertex[2] = static_cast<float>(baseZ);
+        ribVertices->add(vertex);
+        vertex[0] = static_cast<float>(xMax - 0.06);
+        ribVertices->add(vertex);
+        vertex[0] = static_cast<float>(xMin + 0.12);
+        vertex[1] = static_cast<float>(centerY + halfWidth);
+        ribVertices->add(vertex);
+        vertex[0] = static_cast<float>(xMax - 0.06);
+        ribVertices->add(vertex);
+        ribNormals->add(normal);
+        ribColours->add(ribColour);
+
+        ssgVtxTable *rib = new ssgVtxTable(
+            GL_TRIANGLE_STRIP, ribVertices, ribNormals, NULL, ribColours);
+        rib->setCullFace(0);
+        rib->setState(grGetUndertrayState(true));
+        carTransform->addKid(rib);
+    }
+}
 
 void
 grInitCommonState(void)
@@ -968,6 +1093,7 @@ grInitCar(tCarElt *car)
     /* the base transformation of the car (rotation + translation) */
     grCarInfo[index].carTransform = new ssgTransform;
     DBG_SET_NAME(grCarInfo[index].carTransform, car->_modName, index, -1);
+    grAddUnderbodyDetail(grCarInfo[index].carTransform, car);
 
     /* Level of details */
     grCarInfo[index].LODSelector = LODSel = new ssgSelector;
