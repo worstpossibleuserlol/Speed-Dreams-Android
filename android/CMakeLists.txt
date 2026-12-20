@@ -113,6 +113,14 @@ if(SD_ANDROID_BUILD_ENGINE)
     # the game's data directory before SDL_main starts.
     target_compile_definitions(ssggraph PRIVATE SD_ENHANCED_TRACK_MATERIALS=1)
 
+    # OpenAL Soft's static archive is built with fmt formatting support.
+    # The legacy FindOpenAL module returns only libopenal.a and drops fmt's
+    # transitive dependency, so link the pinned vcpkg fmt target explicitly.
+    if(TARGET snddefault)
+        find_package(fmt CONFIG REQUIRED)
+        target_link_libraries(snddefault fmt::fmt)
+    endif()
+
     message(STATUS "Configured the complete Speed Dreams native engine for Android ARM64.")
 else()
     message(STATUS "Configured GL4ES + GLU Android graphics foundation only.")
