@@ -6,6 +6,17 @@ if(NOT ANDROID)
     message(FATAL_ERROR "Configure this project with the Android NDK toolchain.")
 endif()
 
+# SDL2 is built as a static archive by the Android vcpkg triplet. Its Android
+# backend references NDK window, sensor, logging, EGL/GLES and OpenSL ES APIs.
+# Apply the platform libraries to engine targets created below.
+link_libraries(android log OpenSLES EGL GLESv2)
+
+# NDK r27 needs explicit 16 KB ELF segment alignment on every shared object.
+add_link_options(
+    "-Wl,-z,max-page-size=16384"
+    "-Wl,-z,common-page-size=16384"
+)
+
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(CMAKE_CXX_STANDARD 11)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
