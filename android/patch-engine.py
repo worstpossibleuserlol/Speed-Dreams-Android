@@ -508,6 +508,27 @@ def main() -> int:
         "\treturn false;\n"
         "#elif defined(linux) || defined(__linux__) || defined(__FreeBSD__)",
     )
+    # Bionic exposes sched_setaffinity rather than glibc's
+    # pthread_setaffinity_np. Use the calling-thread form on Android.
+    text = replace_exact(
+        path,
+        text,
+        "#include <pthread.h>",
+        "#if defined(ANDROID) || defined(__ANDROID__)\n"
+        "#include <sched.h>\n"
+        "#endif\n"
+        "#include <pthread.h>",
+    )
+    text = replace_exact(
+        path,
+        text,
+        "if (pthread_setaffinity_np(hCurrThread, sizeof(nThreadAffinityMask), &nThreadAffinityMask))",
+        "#if defined(ANDROID) || defined(__ANDROID__)\n"
+        "if (sched_setaffinity(0, sizeof(nThreadAffinityMask), &nThreadAffinityMask))\n"
+        "#else\n"
+        "if (pthread_setaffinity_np(hCurrThread, sizeof(nThreadAffinityMask), &nThreadAffinityMask))\n"
+        "#endif",
+    )
     staged[path] = text
 
     # Android extracts no plug-ins to writable app storage. The app's
