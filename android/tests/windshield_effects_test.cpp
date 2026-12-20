@@ -46,7 +46,7 @@ int main()
     assert(safeStreakPeriod(0.0, 0.02) == 0.02);
     assert(safeStreakPeriod(-1.0, 0.02) == 0.02);
     assert(safeStreakPeriod(nan, 0.02) == 0.02);
-    assert(safeStreakPeriod(inf, 0.02) == 10.0);
+    assert(safeStreakPeriod(inf, 0.02) == 0.02);
     assert(safeStreakPhase(nan, 0.0) == 0.0);
     assert(safeStreakPhase(inf, inf) == 0.0);
     assert(safeStreakPhase(-1.0, 0.5) == 0.0);
