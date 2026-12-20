@@ -98,6 +98,10 @@ jobs:
             android/tests/tire_spray_test.cpp \
             -o /tmp/tire_spray_test
           /tmp/tire_spray_test
+          g++ -std=c++11 -Wall -Wextra -Werror \
+            android/tests/tire_mark_test.cpp \
+            -o /tmp/tire_mark_test
+          /tmp/tire_mark_test
 
       - name: Set up Java 17
         uses: actions/setup-java@v4

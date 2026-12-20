@@ -37,6 +37,11 @@ Priorities are metallic paint and clearcoat, carbon-fibre weave, rubber tread an
 
 Use high-resolution albedo, normal, roughness and AO maps where available. Add mipmaps, sane texture sampling, varied asphalt and gravel, vegetation and grounded trackside materials. Use the pinned HDRIs for look-development and environment lighting after an Android-compatible sampling path is chosen.
 
+### Wet skidmark appearance
+Fresh tyre marks now use each wheel's simulated water film to darken their
+surface colour and adjust opacity modestly. The response is bounded from
+fully dry to fully wet and has isolated unit tests.
+
 ### Per-wheel tyre spray
 Tire spray now reads the same per-wheel contact-patch water film used by the
 wet-grip simulation. At sufficient speed and water film, the graphics smoke

@@ -24,6 +24,7 @@
 #include "grshadow.h"	//ssgVtxTableShadow
 #include "grcar.h"		//grCarInfo
 #include "grscene.h"	//SkidAnchor
+#include "tire_mark.h"
 
 #ifdef DMALLOC
 #include "dmalloc.h"
@@ -321,8 +322,18 @@ cGrSkidmarks::Update(const tCarElt* car, const double t)
 			}//if strstr(s, some_material)
 		}//if car->priv.wheel
 
+		// Water in the tyre contact patch creates a darker, slightly
+		// more continuous mark. Use the same per-wheel water film as the
+		// grip and spray models rather than a global rain-only switch.
+		const double wheelWater = sdtire_mark::clampUnit(
+			car->priv.wheel[i].surfaceWater);
+		const float wetColorFactor = (float)sdtire_mark::colorMultiplier(wheelWater);
+		for (int c = 0; c < 3; c++)
+			cur_clr[c] *= wetColorFactor;
+
 		if(car->_skid[i] > 0.1f) {
-			cur_clr[3] = tanh(skid_sensitivity*car->_skid[i]);
+			cur_clr[3] = (float)sdtire_mark::skidOpacity(
+				tanh(skid_sensitivity*car->_skid[i]), wheelWater);
 		} else {
 			cur_clr[3] = 0.0f;
 		}//if car->skid

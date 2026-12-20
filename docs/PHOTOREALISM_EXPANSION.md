@@ -42,6 +42,9 @@ or asset count as proof that a feature works in-game.
 - Per-wheel tyre water film now drives short-lived pale spray particles,
   trailing behind moving cars even when their tyres are not skidding. Dry
   tyres and very low speeds do not emit the new water spray.
+- Wet contact patches also tint new skid marks darker and adjust their
+  opacity slightly. This uses each wheel's simulated water film, not only the
+  track-wide rain flag.
 - Standalone C++ regression tests cover frame-rate independence, invalid time
   values, droplet wrapping, and bounded speed/drift.
 - Each windshield bead now retains its own wetness after rain stops. A blade
