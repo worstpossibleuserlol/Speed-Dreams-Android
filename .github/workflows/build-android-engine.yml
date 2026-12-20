@@ -165,8 +165,8 @@ jobs:
           for library in libmain.so libGL.so ssggraph.so snddefault.so simuv5.so legacymenu.so dandroid.so libc++_shared.so; do
             grep -q "lib/arm64-v8a/$library" apk-contents.txt
           done
-          grep -q "assets/speed-dreams-data/sd-enhanced/MANIFEST.json" apk-contents.txt
-          unzip -p "$apk" assets/speed-dreams-data/sd-enhanced/MANIFEST.json > material-manifest.json
+          grep -q "assets/speed-dreams-data/data/textures/sd-enhanced/MANIFEST.json" apk-contents.txt
+          unzip -p "$apk" assets/speed-dreams-data/data/textures/sd-enhanced/MANIFEST.json > material-manifest.json
           python - <<'PY'
           import json
           with open("material-manifest.json", encoding="utf-8") as stream:
@@ -175,6 +175,26 @@ jobs:
           assert len(manifest["materials"]) == 200
           print("Verified 200 CC0 material maps in the APK.")
           PY
+          zipalign="$(find "$ANDROID_HOME/build-tools" -type f -name zipalign -print -quit)"
+          test -n "$zipalign"
+          "$zipalign" -c -P 16 4 "$apk"
+
+          readelf="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          test -x "$readelf"
+          tmp_native="$(mktemp -d)"
+          for library in libmain.so libGL.so ssggraph.so snddefault.so simuv5.so legacymenu.so dandroid.so libc++_shared.so; do
+            unzip -p "$apk" "lib/arm64-v8a/$library" > "$tmp_native/$library"
+            alignments="$("$readelf" -lW "$tmp_native/$library" | awk '$1 == "LOAD" { print $NF }')"
+            test -n "$alignments"
+            while IFS= read -r alignment; do
+              value=$((alignment))
+              if [ "$value" -lt 16384 ]; then
+                echo "$library has a LOAD segment aligned to only $alignment" >&2
+                exit 1
+              fi
+            done <<< "$alignments"
+          done
+          rm -rf "$tmp_native"
           aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print -quit)"
           test -n "$aapt"
           "$aapt" dump badging "$apk" | grep -E "package:|sdkVersion:"
