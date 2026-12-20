@@ -144,3 +144,11 @@ checks allocation outcomes and tolerates missing wheel surface, track or
 instrument data. Invalid smoke settings are bounded before allocating timers
 or updating particles. The change is intended to avoid malformed-content and
 partial-initialization crashes without changing valid particle behaviour.
+
+
+### Brake heat and fade
+The simulator's existing brake temperature state now contributes to braking
+torque. Fade starts only after the normalized thermal value exceeds 0.65 and
+increases smoothly to a maximum 28% reduction at full heat. The thermal model
+bounds pressure, rotor radius and rotational/vehicle speed, and explicitly
+initializes brake temperature after configuration.

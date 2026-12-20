@@ -91,6 +91,10 @@ jobs:
             -o /tmp/weather_surface_test
           /tmp/weather_surface_test
           g++ -std=c++11 -Wall -Wextra -Werror \
+            android/tests/brake_fade_test.cpp \
+            -o /tmp/brake_fade_test
+          /tmp/brake_fade_test
+          g++ -std=c++11 -Wall -Wextra -Werror \
             android/tests/windshield_effects_test.cpp \
             -o /tmp/windshield_effects_test
           /tmp/windshield_effects_test

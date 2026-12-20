@@ -217,3 +217,14 @@ their code, assets, tests and in-game evidence pass the acceptance rules above.
 - Missing wheel surface/material data uses safe default particle parameters;
   missing track data and invalid exhaust instrument values are guarded.
 - Shutdown cleans up safely even after partial initialization.
+
+
+### Temperature-based brake fade
+- Each brake's existing normalized heat value now reduces brake torque
+  progressively above 65% temperature, reaching a bounded 28% reduction at
+  the hottest state.
+- Temperature input, brake pressure, rotor radius and wheel/car speed are
+  finite-checked and bounded before thermal updates.
+- Brake temperature is explicitly initialized to cold on configuration.
+- Standalone C++ tests cover cold brakes, fade onset, hot brakes and invalid
+  input. Existing ABS/TCL logic remains upstream of the thermal fade.

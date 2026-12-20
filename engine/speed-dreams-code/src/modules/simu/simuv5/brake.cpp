@@ -17,6 +17,7 @@
  ***************************************************************************/
 
 #include "sim.h"
+#include "brake_fade.h"
 
 void
 SimBrakeConfig(void *hdle, const char *section, tBrake *brake)
@@ -52,6 +53,7 @@ SimBrakeConfig(void *hdle, const char *section, tBrake *brake)
 
     brake->I = GfParmGetNum(hdle, section, PRM_INERTIA, (char*)NULL, 0.13f);
     brake->radius = diam/2.0f;
+    brake->temp = 0.0f;
 }
 
 void
@@ -77,10 +79,15 @@ SimBrakeUpdate(tCar *car, tWheel *wheel, tBrake *brake)
     }
     // ... Option TCL
 
-    brake->temp -= (tdble) (fabs(car->DynGC.vel.x) * 0.0001 + 0.0002);
-    if (brake->temp < 0 ) brake->temp = 0;
-    brake->temp += (tdble) (brake->pressure * brake->radius * fabs(wheel->spinVel) * 0.00000000005);
-    if (brake->temp > 1.0) brake->temp = 1.0;
+    // Keep the legacy brake thermal response, but clamp invalid inputs
+    // before they can poison the fade calculation.
+    brake->temp = (tdble)sdbrake::updateTemperature(
+        brake->temp, brake->pressure, brake->radius,
+        wheel->spinVel, car->DynGC.vel.x);
+
+    // Brake fade is intentionally progressive and only starts once the
+    // normalized brake heat rises above the normal operating range.
+    brake->Tq *= (tdble)sdbrake::fadeFactor(brake->temp);
 }
 
 void
