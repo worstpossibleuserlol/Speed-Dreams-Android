@@ -1,0 +1,3 @@
+[submodule "assets/vendor/ambientcg-wood"]
+	path = assets/vendor/ambientcg-wood
+	url = https://github.com/zuujis-cc0/ambientcg-materials-wood.git
