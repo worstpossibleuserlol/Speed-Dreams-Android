@@ -7,7 +7,7 @@ import argparse
 import hashlib
 import json
 import os
-import shutil
+import re
 import tarfile
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -18,6 +18,7 @@ MAX_FILES_PER_ARCHIVE = 100_000
 MAX_UNPACKED_BYTES_PER_ARCHIVE = 8 * 1024 * 1024 * 1024
 MAX_FILE_BYTES = 1024 * 1024 * 1024
 CHUNK_SIZE = 1024 * 1024
+SAFE_PACKAGE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 
 
 class InstallError(ValueError):
@@ -39,6 +40,8 @@ def safe_parts(raw_name: str, kind: str, directory: str) -> tuple[str, ...] | No
     if path.is_absolute() or any(part in ("", ".", "..") for part in path.parts):
         raise InstallError(f"unsafe archive path: {raw_name!r}")
     parts = list(path.parts)
+    if not parts:
+        raise InstallError(f"empty archive path: {raw_name!r}")
     if any(":" in part for part in parts):
         raise InstallError(f"drive-qualified archive path: {raw_name!r}")
 
@@ -64,6 +67,7 @@ def copy_stream(source: BinaryIO, destination: Path, expected_size: int) -> None
     digest = hashlib.sha256()
     written = 0
     temporary = destination.with_name(destination.name + ".install-part")
+    temporary.unlink(missing_ok=True)
     try:
         with temporary.open("xb") as output:
             while True:
@@ -175,8 +179,9 @@ def install_manifest(manifest_path: Path, data_root: Path) -> dict:
         kind = asset.get("kind")
         directory = asset.get("directory")
         archive_value = asset.get("local_archive")
-        if kind not in ("cars", "tracks") or not isinstance(directory, str):
-            raise InstallError("invalid content kind or package directory")
+        if (kind not in ("cars", "tracks") or not isinstance(directory, str)
+                or not SAFE_PACKAGE_NAME.fullmatch(directory)):
+            raise InstallError("invalid content kind or unsafe package directory")
         if not isinstance(archive_value, str):
             raise InstallError(f"missing verified local archive for {directory}")
         archive = Path(archive_value).resolve()
