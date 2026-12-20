@@ -1,0 +1,3 @@
+[submodule "assets/vendor/ambientcg-asphalt"]
+	path = assets/vendor/ambientcg-asphalt
+	url = https://github.com/zuujis-cc0/ambientcg-materials-asphalt.git
