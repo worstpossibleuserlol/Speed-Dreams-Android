@@ -194,14 +194,27 @@ def main() -> int:
     parser.add_argument("--manifest", type=Path, default=Path(__file__).with_name("texture-materials.txt"))
     parser.add_argument("--output", type=Path)
     parser.add_argument("--validate-only", action="store_true")
+    parser.add_argument("--validate-source-maps", action="store_true")
     args = parser.parse_args()
 
     rows = load_manifest(args.manifest)
     print(f"Validated exactly {len(rows)} pinned CC0 material entries.")
     if args.validate_only:
         return 0
+
+    if args.validate_source_maps:
+        discover_companion_maps(rows)
+        channel_counts: dict[str, int] = {}
+        total_maps = 0
+        for row in rows:
+            for channel in row["maps"]:
+                channel_counts[channel] = channel_counts.get(channel, 0) + 1
+                total_maps += 1
+        print(f"Verified {total_maps} source map paths for {len(rows)} materials: {channel_counts}")
+        return 0
+
     if args.output is None:
-        parser.error("--output is required unless --validate-only is used")
+        parser.error("--output is required unless --validate-only or --validate-source-maps is used")
 
     print("Resolving normal, roughness, AO, metalness and packed ARM maps from pinned source trees…")
     discover_companion_maps(rows)
