@@ -68,9 +68,10 @@ jobs:
             --output-dir build/polyhaven-highres \
             --manifest-output build/polyhaven-highres/polyhaven-highres-manifest.json \
             --download
-          find build/polyhaven-highres -type f -print0 | sort -z | \
-            xargs -0 sha256sum > build/polyhaven-highres/SHA256SUMS
-          tar --zstd -I 'zstd -T0 -5' \
+          (cd build/polyhaven-highres && \
+            find . -type f ! -name SHA256SUMS -print0 | sort -z | \
+            xargs -0 sha256sum > SHA256SUMS)
+          tar --use-compress-program='zstd -T0 -5' \
             -cf build/polyhaven-highres-source-pack.tar.zst \
             -C build polyhaven-highres
           sha256sum build/polyhaven-highres-source-pack.tar.zst \
