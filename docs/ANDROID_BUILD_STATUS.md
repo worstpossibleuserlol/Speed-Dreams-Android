@@ -17,12 +17,18 @@ Updated: 20 December 2026
   idempotence and whitespace, and compile GL4ES plus the GLU shim for
   `arm64-v8a`.
 
+## CI evidence
+
+- Successful run: [Verify Android mainline foundation](https://github.com/worstpossibleuserlol/Speed-Dreams-Android/actions/runs/50593455517)
+- The run compiled `libGL.so` and `libspeed_dreams_glu_compat.a` for Android `arm64-v8a`.
+- This result covers GL4ES and the GLU shim only; it is not a full engine build.
+
 ## Not completed
 
 | Area | Status |
 |---|---|
-| GL4ES + GLU Android ARM64 compile | Workflow validation pending |
-| Android patcher on vendored engine | Workflow validation pending |
+| GL4ES + GLU Android ARM64 compile | **Passed** (NDK 27.2.12479018, `arm64-v8a`, API 26) |
+| Android patcher on vendored engine | **Passed**: syntax, patch application, GL4ES initializer, texture gate, idempotence and `git diff --check` |
 | Full Speed Dreams engine compile | Not yet attempted; Android dependency closure is incomplete |
 | Base game data | Separate pinned dependency; not integrated into app assets |
 | SDL Android Activity / app manifest | Not yet present |
