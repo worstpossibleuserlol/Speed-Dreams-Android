@@ -79,7 +79,7 @@ initWheel(tCarElt *car, int wheel_index, bool compound, const char *wheel_mod_na
     float	b_offset = 0;
     tdble	curAngle = 0.0;
 
-    static const int brakeBranch = 16;
+    static const int brakeBranch = 48; // smoother visible rotor edge and face
     static const tdble brakeAngle = 2.0 * M_PI / (tdble)brakeBranch;
     static const tdble brakeOffset = 0.1;
 
@@ -1662,9 +1662,21 @@ grDrawCar(tSituation *s, tCarElt *car, tCarElt *curCar, int dispCarFlag, int dis
         GfLogDebug("Draw tyre = %i - compound = %i\n", j, compoundSelector);
 
         clr = grCarInfo[index].brkColor[i]->get(0);
-        clr[0] = 0.1 + car->_brakeTemp(i) * 1.5;
-        clr[1] = 0.1 + car->_brakeTemp(i) * 0.3;
-        clr[2] = 0.1 - car->_brakeTemp(i) * 0.3;
+        const tdble brakeHeat = MAX(0.0, MIN(1.0, car->_brakeTemp(i)));
+        if (brakeHeat < 0.65)
+        {
+            const tdble steelTint = brakeHeat / 0.65;
+            clr[0] = 0.15 + steelTint * 0.17;
+            clr[1] = 0.17 + steelTint * 0.08;
+            clr[2] = 0.19 + steelTint * 0.02;
+        }
+        else
+        {
+            const tdble glow = (brakeHeat - 0.65) / 0.35;
+            clr[0] = 0.32 + glow * 0.68;
+            clr[1] = 0.25 - glow * 0.13;
+            clr[2] = 0.21 - glow * 0.17;
+        }
     }
 
     /* push the car at the end of the display order */
