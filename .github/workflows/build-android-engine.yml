@@ -42,8 +42,7 @@ jobs:
         run: |
           git submodule update --init assets/vendor/speed-dreams-data
           test -d assets/vendor/speed-dreams-data/data
-          find assets/vendor/speed-dreams-data -maxdepth 2 -type f \\
-            \\( -iname 'LICENSE*' -o -iname 'COPYING*' \\) -print -quit | grep -q .
+          find assets/vendor/speed-dreams-data -type f \( -iname 'LICENSE*' -o -iname 'COPYING*' \) -print -quit | grep -q .
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -125,7 +124,9 @@ jobs:
           echo "Verified ARM64 GL4ES, graphics, sound, simulation and legacy UI modules."
 
       - name: Stage native libraries for the Android application
-        run: android/prepare-apk-libs.sh
+        run: |
+          android/prepare-apk-libs.sh
+          android/prepare-apk-assets.sh
 
       - name: Build Android shell APK
         run: gradle -p android :app:assembleDebug --no-daemon
