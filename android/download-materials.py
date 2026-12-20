@@ -165,7 +165,7 @@ def download_map(
         "sd-enhanced",
         str(row["vendor"]),
         str(row["material"]),
-        *relative_path.parts[1:],
+        *relative_path.parts,
     )
     destination.parent.mkdir(parents=True, exist_ok=True)
 
@@ -204,6 +204,47 @@ def fetch_one(row: dict[str, Any], source_root: Path, output: Path) -> dict[str,
     result["bytes"] = sum(int(item["bytes"]) for item in downloaded.values())
     result["sha256"] = downloaded["diffuse"]["sha256"]
     return result
+
+
+def verify_staged_maps(results: list[dict[str, Any]], output: Path) -> tuple[int, int]:
+    """Verify every staged map is at its manifest path and matches its SHA-256."""
+    output_root = output.resolve()
+    checked_maps = 0
+    checked_bytes = 0
+
+    for material in results:
+        downloaded = material.get("downloaded_maps", {})
+        diffuse = downloaded.get("diffuse")
+        if not diffuse:
+            raise RuntimeError(f"material has no staged diffuse map: {material.get('material')}")
+
+        if str(material.get("target")) != str(diffuse.get("target")):
+            raise RuntimeError(
+                f"diffuse target mismatch for {material.get('material')}: "
+                f"{material.get('target')} != {diffuse.get('target')}"
+            )
+
+        if "normal" not in downloaded:
+            raise RuntimeError(f"material has no staged GL normal map: {material.get('material')}")
+
+        for channel, detail in downloaded.items():
+            relative = PurePosixPath(str(detail["target"]))
+            staged_file = output_root.joinpath(*relative.parts).resolve()
+            if output_root not in staged_file.parents or not staged_file.is_file():
+                raise RuntimeError(
+                    f"staged {channel} map is missing or outside the output root: {detail['target']}"
+                )
+
+            data = staged_file.read_bytes()
+            digest = hashlib.sha256(data).hexdigest()
+            if len(data) != int(detail["bytes"]) or digest != str(detail["sha256"]):
+                raise RuntimeError(
+                    f"staged {channel} map failed size/SHA-256 verification: {detail['target']}"
+                )
+            checked_maps += 1
+            checked_bytes += len(data)
+
+    return checked_maps, checked_bytes
 
 
 def main() -> int:
@@ -261,6 +302,11 @@ def main() -> int:
         return 1
 
     results.sort(key=lambda item: str(item["target"]))
+    verified_maps, verified_bytes = verify_staged_maps(results, args.output)
+    print(
+        f"Verified {verified_maps} staged 2K maps "
+        f"({verified_bytes / (1024 * 1024):.1f} MiB) at their manifest paths."
+    )
     checksums = []
     total_maps = 0
     total_bytes = 0
