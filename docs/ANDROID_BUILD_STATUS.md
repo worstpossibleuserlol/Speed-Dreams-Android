@@ -31,12 +31,12 @@ and continues through the remaining dependencies and engine.
 | Area | Current status |
 |---|---|
 | GL4ES + GLU ARM64 compile | Passed |
-| Android PLIB/X11 compatibility | Fix committed; retest pending |
+| Android PLIB/X11 compatibility | Android-only GLX override committed; CI retest in progress |
 | Full Speed Dreams engine compile | Pending |
-| Android app Activity / manifest | Not yet implemented |
+| Android app Activity / manifest | SDL 2.32.10 Activity, manifest and Gradle shell added; packaging test pending |
 | SDL Android app lifecycle and input | Not yet implemented |
 | Runtime library staging and assets | Not yet implemented |
-| Gradle APK packaging | Not yet implemented |
+| Gradle APK packaging | ARM64 Gradle app shell added; CI packaging test pending |
 | APK inspection and install/launch test | Not yet implemented |
 | Visual profiling on Mali device | Not yet implemented |
 

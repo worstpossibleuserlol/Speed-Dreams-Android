@@ -6,7 +6,7 @@ Target a modern, high-detail open-road racing presentation inspired by the visua
 
 ## Content pinned in this branch
 
-- 100 selected CC0 PBR material folders: asphalt, painted metal, tiles and terrain.
+- 200 selected CC0 PBR material folders: asphalt, painted metal, tiles and terrain.
 - Additional CC0 libraries for stone, concrete, plastic, fabric, wood and outdoor / studio HDR environments.
 - One CC0 showcase sports-car GLB with editable source.
 - The separate Speed Dreams base-data repository.
