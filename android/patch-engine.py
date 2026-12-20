@@ -583,6 +583,27 @@ ENDMACRO(ADD_SDL2_MIXER_LIBRARY TARGET)"""
         "if (pthread_setaffinity_np(hCurrThread, sizeof(nThreadAffinityMask), &nThreadAffinityMask))\n"
         "#endif",
     )
+    # Guard the entire pthread-specific affinity implementation. Android's
+    # Bionic headers do not declare pthread_setaffinity_np; leave CPU placement
+    # to the OS scheduler rather than compiling the desktop extension.
+    text = replace_exact(
+        path,
+        text,
+        "\t// Get the handle for the current thread.",
+        "#if !defined(ANDROID) && !defined(__ANDROID__)\n"
+        "\t// Get the handle for the current thread.",
+    )
+    text = replace_exact(
+        path,
+        text,
+        "\treturn true;\n\n\t// Anything else ... not supported.",
+        "\treturn true;\n"
+        "#else\n"
+        "\tGfLogInfo(\"Android manages thread placement; leaving affinity to the OS scheduler.\\n\");\n"
+        "\treturn true;\n"
+        "#endif\n\n"
+        "\t// Anything else ... not supported.",
+    )
     staged[path] = text
 
     # Legacy robot modules still arrive with desktop paths such as
