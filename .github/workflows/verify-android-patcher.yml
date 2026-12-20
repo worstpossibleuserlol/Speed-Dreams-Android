@@ -1,0 +1,60 @@
+name: Verify Android engine patcher
+
+on:
+  push:
+    branches:
+      - android/gl4es-port-foundation
+    paths:
+      - android/patch-engine.py
+      - android/texture-materials.txt
+      - .github/workflows/verify-android-patcher.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  patcher:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out Android foundation branch
+        uses: actions/checkout@v4
+
+      - name: Initialize only the pinned engine submodule
+        run: git submodule update --init engine/speed-dreams-code
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Validate patcher syntax
+        run: python -m py_compile android/patch-engine.py
+
+      - name: Apply Android patches
+        run: python android/patch-engine.py engine/speed-dreams-code
+
+      - name: Check patched engine whitespace
+        run: git -C engine/speed-dreams-code diff --check
+
+      - name: Verify GL4ES initializer references
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_file="engine/speed-dreams-code/src/libs/tgfclient/guiscreen.cpp"
+          grep -q 'static void GfScrInitGL4ES()' "$source_file"
+          grep -q 'GfScrInitGL4ES();' "$source_file"
+          if grep -q 'gfScrInitGL4ES();' "$source_file"; then
+            echo "Incorrectly cased GL4ES initializer call remains." >&2
+            exit 1
+          fi
+
+      - name: Verify patcher is idempotent
+        shell: bash
+        run: |
+          set -euo pipefail
+          before="$(git -C engine/speed-dreams-code diff --binary | sha256sum | cut -d' ' -f1)"
+          python android/patch-engine.py engine/speed-dreams-code
+          after="$(git -C engine/speed-dreams-code diff --binary | sha256sum | cut -d' ' -f1)"
+          test "$before" = "$after"
+          git -C engine/speed-dreams-code diff --check
