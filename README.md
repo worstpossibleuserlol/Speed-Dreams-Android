@@ -4,9 +4,10 @@ An original, demanding Android racing-game project built around the open-source 
 
 ## Development hub
 
+- [Vendored Speed Dreams engine source](https://github.com/worstpossibleuserlol/Speed-Dreams-Android/tree/main/engine/speed-dreams-code)
+- [Engine source provenance and dependency notes](https://github.com/worstpossibleuserlol/Speed-Dreams-Android/blob/main/docs/ENGINE_SOURCE.md)
 - [37-branch development index](https://github.com/worstpossibleuserlol/Speed-Dreams-Android/blob/project/branch-index/docs/BRANCH_INDEX.md)
 - [100-item CC0 texture catalog](https://github.com/worstpossibleuserlol/Speed-Dreams-Android/blob/resources/catalog-100/docs/ASSET_CATALOG_100.md)
-- [Engine source import notes](https://github.com/worstpossibleuserlol/Speed-Dreams-Android/blob/engine/speed-dreams-code/docs/ENGINE_IMPORT.md)
 - [Imported heavy assets and checkout instructions](https://github.com/worstpossibleuserlol/Speed-Dreams-Android/blob/main/docs/ASSET_IMPORTS.md)
 
 ## Visual direction
@@ -17,6 +18,10 @@ Target a modern open-road racing presentation with high-detail cars, PBR road su
 
 ## Project status — 20 December 2026
 
-The repository started with only this README. The current development branches now pin heavy CC0 PBR texture repositories, Poly Haven HDR environment packs, one CC0 sports-car model source, and the Speed Dreams engine-code source. See the asset import guide for exact branches, revisions, license notes and checkout commands. **There is not yet a complete Android app, integrated renderer, playable build or APK.** The plans are not evidence that those features have already been implemented.
+The Speed Dreams engine source is now vendored directly in `main` at `engine/speed-dreams-code/` as 1,756 ordinary tracked files (about 24.55 MiB), rather than a submodule pointer.
 
-The Speed Dreams engine-code reference is pinned separately from its original game-data repository. The upstream visual-data submodule is intentionally excluded so the project can develop its own licensed visual assets.
+**Pinned upstream source:** `Sparky-OS/speed-dreams-code`, branch `stereo3d`, commit `9a702d031fb09f946865fdcf077e9c2c4886647e`. See [ENGINE_SOURCE.md](docs/ENGINE_SOURCE.md) for provenance and dependency details.
+
+Graphics catalogs and the original game-data dependency remain separate from the engine source. The upstream `speed-dreams-data` and `freesolid` submodule contents were not copied into the engine directory.
+
+**There is not yet a complete Android app, validated Android engine build, playable build or APK.** Importing the source does not by itself complete the Android port or renderer integration.
