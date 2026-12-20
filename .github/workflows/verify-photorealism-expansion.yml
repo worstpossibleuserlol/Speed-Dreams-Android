@@ -13,6 +13,7 @@ on:
       - engine/speed-dreams-code/src/modules/simu/simuv5/**
       - engine/speed-dreams-code/src/modules/graphic/ssggraph/**
       - tools/import_polyhaven_assets.py
+      - tools/import_polyhaven_reflection.py
       - tools/tests/**
   pull_request:
     branches:
@@ -48,6 +49,7 @@ jobs:
         run: |
           python -m py_compile android/patch-engine.py
           python -m py_compile tools/import_polyhaven_assets.py
+          python -m py_compile tools/import_polyhaven_reflection.py
           python android/download-materials.py --validate-only
           python android/patch-engine.py engine/speed-dreams-code
           git diff --check
@@ -56,6 +58,7 @@ jobs:
         run: |
           python -m unittest discover -s android/tests -p 'test_official_content_installer.py' -v
           python -m unittest discover -s tools/tests -p 'test_polyhaven_highres_importer.py' -v
+          python -m unittest discover -s tools/tests -p 'test_polyhaven_reflection_importer.py' -v
 
       - name: Test wet-surface and brake thermal simulation helpers
         run: |
