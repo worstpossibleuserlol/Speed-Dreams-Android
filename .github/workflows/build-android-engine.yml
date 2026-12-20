@@ -27,7 +27,7 @@ on:
 # Keep each commit's expensive Android build isolated. A queued stale run
 # must not block validation of the latest fix on this same branch.
 concurrency:
-  group: speed-dreams-android-${{ github.ref }}-${{ github.sha }}
+  group: speed-dreams-android-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
