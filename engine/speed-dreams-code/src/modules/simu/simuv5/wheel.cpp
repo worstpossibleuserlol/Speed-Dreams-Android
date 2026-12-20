@@ -552,8 +552,9 @@ void SimWheelUpdateRide(tCar *car, int index)
     wheel->susp.v = (prex - wheel->susp.x) / SimDeltaTime;
     wheel->susp.a = (prev - wheel->susp.v) / SimDeltaTime;
 
-    // update wheel brake
+    // update wheel brake and publish thermal state for telemetry
     SimBrakeUpdate(car, wheel, &(wheel->brake));
+    car->carElt->_brakeTemp(index) = wheel->brake.temp;
 
     // Option TCL ...
     if (car->features & FEAT_TCLINSIMU)

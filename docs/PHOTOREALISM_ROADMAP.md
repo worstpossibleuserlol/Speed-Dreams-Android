@@ -1,154 +1,237 @@
-# Photorealism and content expansion
+# Photorealism expansion
 
-## Visual direction
+Updated: 20 December 2026
 
-Target a modern, high-detail open-road racing presentation inspired by the visual quality of current premium racing games. The project must use original branding and only assets whose licenses permit the intended use. Do not copy Forza logos, UI, proprietary models, textures, liveries or audio.
+This work extends the existing Speed Dreams engine and Android port. It does
+not replace the engine with a new renderer, and it does not treat a checklist
+or asset count as proof that a feature works in-game.
 
-## Content pinned in this branch
+## Implemented in this branch
 
-- 200 selected CC0 material variants across nine groups: 23 asphalt, 18 painted metal, 30 tiles, 29 terrain, 20 stone, 20 concrete, 20 plastic, 20 fabric and 20 wood. The Android material downloader currently stages each selected 2K diffuse map with a SHA-256 manifest; normal, roughness, AO, metalness and displacement maps remain a later renderer/data integration step.
-- Additional CC0 libraries for stone, concrete, plastic, fabric, wood and outdoor / studio HDR environments.
-- One CC0 showcase sports-car GLB with editable source.
-- The separate Speed Dreams base-data repository.
-- A catalog importer for official Speed Dreams car and track packs. It filters ambiguous licenses and validates HTTPS, archive size and SHA-256 before downloading.
-
-See the assets README for the pinned source libraries and checkout commands.
-
-## Renderer work
-
-The Android graphics path targets the legacy SSG renderer through GL4ES. The 200-entry material selector is patched into the live SSG AC3D track texture loader: it deterministically chooses category-matched diffuse maps for environment surfaces while preserving vehicle artwork and vehicle-specific maps. The matching 2K source folders are pinned by commit, the build validates their available normal/roughness/AO/metalness channels, and APK staging copies those files plus their CC0 license texts.
-
-The GLSL ES 1.00 shaders in `assets/shaders/gles2` remain prototypes only. They are not connected to SSG draw calls or material metadata. The current renderer path consumes the selected diffuse maps; do not describe the companion maps as active normal-mapped / metallic-roughness rendering yet.
-
-The material shader prototype defines:
-- Base colour / albedo.
-- Tangent-space normal maps for meshes that contain tangent data.
-- Packed AO / roughness / metallic maps (R / G / B).
-- Metallic-roughness lighting, Fresnel and a clearcoat response for car paint.
-- A wet-surface prototype using a reflection cubemap and per-material wetness.
-
-Before renderer integration, verify shader compilation on GL4ES and real Mali hardware. Connect material metadata to track and car mesh state. If the legacy SSG path cannot support a feature reliably, replace that path incrementally rather than presenting prototype shaders as working features.
-
-### Cars and materials
-
-Priorities are metallic paint and clearcoat, carbon-fibre weave, rubber tread and sidewalls, glass, lamps, wheel alloys, brake discs and calipers. Models need separate material slots, UVs and tangent data. Shaders cannot manufacture geometric detail missing from the source mesh.
-
-### Tracks, lighting and environment
-
-Use high-resolution albedo, normal, roughness and AO maps where available. Add mipmaps, sane texture sampling, varied asphalt and gravel, vegetation and grounded trackside materials. Use the pinned HDRIs for look-development and environment lighting after an Android-compatible sampling path is chosen.
-
-### Wet skidmark appearance
-Fresh tyre marks now use each wheel's simulated water film to darken their
-surface colour and adjust opacity modestly. The response is bounded from
-fully dry to fully wet and has isolated unit tests.
-
-### Per-wheel tyre spray
-Tire spray now reads the same per-wheel contact-patch water film used by the
-wet-grip simulation. At sufficient speed and water film, the graphics smoke
-system emits pale, rearward-moving spray particles independently of tyre
-skid smoke. Particle strength, lift and lifetime scale with the bounded film
-value; dry wheels and low speeds do not emit this effect.
-
-### Weather
-
-Build on the existing SSG rain, sky and track-surface systems. Planned work includes wetness accumulation, puddle masks, changing road friction, tyre spray, windshield water and wipers, fog, cloud transitions and day/night lighting. Wet visuals must be coupled to wet-surface grip changes; glossy roads with unchanged dry grip are not a complete weather implementation.
-
-## Vehicle dynamics and crash damage
-
-The existing simulation module already contains wheel, tyre, axle, brake, steering, suspension, differential, powertrain, collision and aerodynamics code. Improve and calibrate those systems rather than adding a disconnected second physics engine.
-
-Priorities:
-1. Tyre load sensitivity and combined longitudinal / lateral slip.
-2. Temperature and wear state with stable, configurable update rates.
-3. Per-surface grip and wetness coupling.
-4. Suspension travel, damper response, wheel alignment and chassis load transfer.
-5. Vehicle-specific collision zones, deformable visual panels and detachable cosmetic components.
-
-The current collision / vehicle model is not a BeamNG-style soft-body system. Full body deformation is a separate engineering milestone requiring deformable mesh topology, constraints, damage persistence, safe collision limits and per-model authoring. The Android recompile has not yet added deformable body panels, detachable cosmetic parts, or new damage persistence. Do not advertise dents, detachment or soft-body crashes until those functions work in-game.
-
-## Medium optimization, with no visible downgrade
-
-Preserve the selected visual preset. Prefer engineering changes that reduce work without silently reducing visual quality:
-
-- Profile CPU and GPU frame time before optimizing a subsystem.
-- Frustum and occlusion culling, sensible batching and fewer redundant render-state changes.
-- Texture streaming, mipmaps, asset caching and asynchronous loading.
-- LOD transitions for distant objects, with no noticeable pop-in at normal driving distance.
-- Offline texture compression chosen for the target GPU, followed by image-quality checks.
-- Reduce overdraw and shader cost without secretly removing reflections, weather or visible detail.
-- Measure frame pacing, thermal stability and sustained performance, not only short benchmark spikes.
-
-Do not quietly lower texture quality, disable reflections, remove weather or reduce visible geometry and then claim a no-compromise optimization.
-
-## Target hardware
-
-| Tier | Target |
-|---|---|
-| Minimum | MediaTek Dimensity 6400 |
-| Recommended | MediaTek Dimensity 7050 |
-
-These are project targets, not verified compatibility claims. The full Speed Dreams engine ARM64 compile and debug APK packaging passed in GitHub Actions run 50630554464, including native-module, 200-material, APK-content and 16 KB alignment checks. The current weather and official-content expansion is being revalidated in a new CI run. Physical-device launch, full-game rendering and device benchmarks remain unverified.
-
-## Acceptance gates
-
-A feature is complete only when its source and license are recorded, its asset loads in the runtime, the renderer shows it, the relevant code passes automated checks, and representative Android devices pass visual, stability and frame-time checks.
+### Wet-road handling
+- Each simulated wheel now tracks a bounded contact-patch water-film value.
+- Water accumulates with rain and drains with wheel speed, tread depth and the
+  configured tyre tread-drain factor.
+- Compound grip blends between dry and wet friction using the accumulated
+  film instead of switching immediately from the global rain scalar.
+- A bounded high-speed aquaplaning penalty increases with water film and tread
+  wear.
+- A standalone C++ unit test covers dry conditions, rain accumulation,
+  drying, tread-dependent aquaplaning and value bounds.
 
 
-## Verified content acquisition
+### Wet-physics robustness follow-up
+- Tyre tread depth is now recalculated from live wear and feeds the water-film
+  drainage / aquaplaning model on the next physics update.
+- Weather helpers clamp non-finite values, implausible speed inputs and large
+  frame deltas before they can propagate invalid values through tyre grip.
+- Regression coverage includes NaN / infinity, negative time steps, bounded
+  time steps and tread-depth changes from new to fully worn tyres.
 
-The official-content importer has verified 73 car archives and 74 track archives using HTTPS, declared-size, license and SHA-256 checks. The Android expansion now includes a separate safe installer that rechecks hashes, rejects unsafe archive entries, extracts the packages into the runtime cars/tracks roots and records license provenance. The new APK workflow downloads and stages these packages; this integration is pending the current CI run.
+### Cockpit rain effects
+- First-person views receive a restrained screen-space windshield droplet
+  layer while the track is wet.
+- An automatic wiper sweep is driven by rain intensity and elapsed time, not
+  frame count, so its speed stays consistent across frame rates.
+- Individual droplets slide down the glass with bounded vehicle-speed drift
+  and short streaks; deterministic offsets avoid per-frame random allocation.
+- The precipitation pass clamps invalid intensity/speed inputs, skips empty
+  particle batches and restores the legacy OpenGL state it changes.
+- The windshield overlay saves and restores the legacy OpenGL state it changes
+  and is not drawn over chase or mirror cameras.
+- Per-wheel tyre water film now drives short-lived pale spray particles,
+  trailing behind moving cars even when their tyres are not skidding. Dry
+  tyres and very low speeds do not emit the new water spray.
+- Wet contact patches also tint new skid marks darker and adjust their
+  opacity slightly. This uses each wheel's simulated water film, not only the
+  track-wide rain flag.
+- Standalone C++ regression tests cover frame-rate independence, invalid time
+  values, droplet wrapping, and bounded speed/drift.
+- Each windshield bead now retains its own wetness after rain stops. A blade
+  sweep clears beads near its segment, rain replenishes them, and dry weather
+  gradually removes the remaining water. The wiper continues briefly after
+  precipitation ends until the glass is clear.
 
-The separate photorealism source bundle contains the pinned source repositories and their license/notice files. It is a source bundle, not a ready-to-use game installation, and its showcase sports-car model is not a drivable vehicle by itself.
+This is a lightweight cockpit effect for the existing fixed-function renderer;
+it is not a glass refraction or physically simulated fluid solver.
 
+### Official vehicle and track content
+- Added a safe archive installer for the verified 73-car / 74-track catalog.
+- ZIP and TAR extraction rejects traversal, symlinks, hardlinks, special files,
+  duplicate paths, oversized entries and hash/size mismatches.
+- Package license and source metadata are written into the installed game data.
+- The Android build now downloads and stages these packages; CI must pass before
+  the complete pack set is considered integrated.
+- The AC3D model loader now bounds-checks its fixed material table, rejects
+  out-of-range material indices with a safe neutral material, and preserves
+  material numbering when a malformed MATERIAL entry is encountered.
+- It also bounds vertex/reference/surface/child/embedded-data counts,
+  checks truncated records, validates each face vertex index before indexing
+  model arrays, and validates strip geometry before building its vertex
+  arrays. Malformed or oversized model files are rejected rather than allowed
+  to corrupt adjacent memory.
 
-### Persistent windshield clearing
-The cockpit windshield effect now tracks wetness per visible bead. The
-animated blade uses its actual screen-space segment to clear only beads it
-passes over. Rain replenishes the droplets, and after precipitation stops the
-wiper continues while remaining water is gradually cleared or dries. This is
-still a fixed-function screen-space effect, not real glass refraction.
+### Large-content Android packaging
+- The full base game data, 73-car / 74-track import, 200 material catalogue,
+  and companion PBR channel maps are staged outside the APK and packaged in a
+  ZIP64 expansion archive. This avoids the APK's ZIP32 4 GiB entry limit
+  without silently dropping content.
+- The sideload pair is the ARM64 APK plus
+  `main.1.org.speed_dreams.android.obb`; the latter includes a SHA-256
+  sidecar. First launch extracts into a staging directory, validates each
+  entry's path, declared size, duplicate name and CRC, then atomically
+  activates the installed data directory.
+- CI checks the archive contents, CRCs, checksum sidecar, official cars and
+  tracks, and the 200-material manifest. Runtime installation still needs
+  validation on a physical Android device.
+
+### Android shell UI
+- The first-run installer has a branded title, edition subtitle, clearer
+  install status and a tinted progress indicator.
+
+## Existing foundation retained
+
+- The pinned Speed Dreams engine and Android ARM64 build pipeline remain the
+  project foundation.
+- The existing 200-entry CC0 material catalogue remains intact.
+- The verified official content set contains 73 car packages and 74 track
+  packages. This branch adds a safe ZIP/TAR installer that verifies each
+  archive hash again, rejects path traversal and special files, extracts into
+  the runtime cars/tracks roots, and records per-package license provenance.
+  CI must validate the complete package set before it is claimed as integrated.
+- The SSG selector currently replaces selected diffuse maps. Companion maps
+  and the PBR shader prototypes are not yet a fully integrated multi-channel
+  material renderer.
+
+## Photorealism engineering backlog
+
+The next work is grouped into systems with explicit acceptance gates:
+
+1. **Materials and surfaces:** import additional CC0 materials; keep source,
+   revision, license and per-file hashes; stage diffuse, normal, roughness,
+   ambient-occlusion and metalness maps; add material metadata and correct
+   channel use in SSG.
+2. **Resolution and streaming:** retain 2K/4K for common track assets; reserve
+   8K/12K+ for selected hero assets and close-up surfaces; build mip chains,
+   GPU-friendly compression, texture streaming and memory budgets. Never
+   upscale a small source and label it native 12K.
+3. **Vehicle geometry:** expand the legal car catalogue; audit each model's
+   scale, wheelbase, track width, wheel pivots, suspension travel, UVs,
+   normals, tangent data, glass, lamps, brake discs, underbody and cockpit.
+4. **Track environments:** add verified track packages, terrain blending,
+   road shoulders, kerbs, gravel traps, vegetation, trackside props, decals,
+   drainage, surface variation and better track lighting.
+5. **Lighting and reflections:** integrate a mobile-safe environment
+   reflection path, car-paint Fresnel/clearcoat, glass response, wet-road
+   reflections, shadow filtering and stable day/night lighting. Shader
+   prototypes alone do not pass this gate.
+6. **Weather:** couple rain rate, surface water, puddle persistence, drainage,
+   tyre spray, fog, clouds, windshield droplets and wiper state to the same
+   weather state.
+7. **Vehicle dynamics:** calibrate load-sensitive tyres, combined slip,
+   pressure, temperature, wear, tread drainage, suspension and aero. Any new
+   handling model must be compared against baseline telemetry and regression
+   tests.
+8. **Damage and small details:** add authored underbody parts, wheel-well
+   geometry, brake heat, dirt accumulation, paint chips, glass dirt and
+   damage states. Deformable body panels require a separate per-model system;
+   they are not claimed as implemented.
+9. **UI and controls:** modernize the Android first-run experience, touch
+   controls, HUD hierarchy, race setup, garage browsing, graphics options,
+   weather feedback and accessibility while retaining gamepad support.
+10. **Performance and quality assurance:** profile CPU/GPU frame time, shader
+    cost, texture residency, draw calls, memory, thermals and frame pacing on
+    the Dimensity 6400 minimum target and Dimensity 7050 recommended target.
+    Optimization must preserve the selected visible quality.
+
+## Resolution policy
+
+12K+ is an asset-source tier, not a universal runtime texture setting. A
+12K RGBA texture alone can consume hundreds of MiB before mipmaps and GPU
+copies. The project will retain very high-resolution source assets where
+licensed and useful, then stream and select resolution by projected screen
+coverage. The Android runtime must not load every 12K source at once.
+
+## Acceptance rules
+
+A feature is complete only when:
+- Its code and source asset are committed or pinned.
+- Its license and provenance are recorded.
+- Automated tests pass.
+- The Android ARM64 build passes.
+- The feature is visible or measurable in the actual game.
+- Relevant gameplay, stability, memory and frame-time checks pass.
+
+A successful APK compile does not prove photorealistic rendering or device
+compatibility. The new weather code must pass CI and then be validated in an
+in-game wet session on Android hardware.
+## Follow-on 1,000-item expansion
+
+The companion [1,000-item expansion specification](PHOTOREALISM_EXPANSION_1000.md)
+contains exactly 1,000 individually numbered implementation targets across
+materials, vehicles, weather, physics, tracks, UI, Android stability and QA.
+These are planned work items, not a claim that 1,000 additional runtime
+features have already shipped. The repository validator checks numbering,
+uniqueness and completeness; individual items only become implemented when
+their code, assets, tests and in-game evidence pass the acceptance rules above.
 
 
 ### Wet-tyre telemetry
-The existing advanced tyre telemetry overlay now includes one cyan water-film
-bar per wheel. It reads each live contact-patch water value, allowing the
-driver to see left/right and front/rear differences rather than relying only
-on the global weather display.
+- The advanced four-wheel telemetry panel now includes a cyan contact-patch
+  water-film bar for each wheel, beside its existing slip, tread and tyre
+  temperature indicators. The bars read the live simulation water-film values
+  and clamp them to the panel range.
 
 
-### Progressive brake-light response
-The existing brake-light billboards now scale their additive-looking glow from
-one to four draw layers based on brake and handbrake demand. Non-brake lights
-retain the existing draw count. The helper clamps invalid input and is covered
-by a small standalone unit test.
+### Progressive brake-light glow
+- Brake-light billboard layers now scale from one to four with the greater of
+  service-brake or handbrake demand. Headlight and tail-light behaviour stays
+  on its existing four-layer setting.
+- Inputs are clamped and non-finite brake values cannot increase glow.
+- A standalone C++ test covers off, partial, full, handbrake and invalid input.
 
 
-### Numeric geometry safety
-The AC3D loader rejects non-finite vertex positions/normals and unreasonable
-model-space magnitudes before calculating model bounds. All parsed UV channels
-are checked after texture repeat/offset transforms and before insertion into
-SSG arrays. This closes a class of malformed-input rendering failures without
-changing valid model geometry.
+### AC3D numeric validation
+- Vertex coordinates are rejected if non-finite or outside a conservative
+  model-space bound before model bounds are calculated.
+- Vertex normals and transformed UV channels reject NaN/infinity; UV values
+  are bounded before insertion into SSG arrays.
+- Regression checks verify both validation paths execute before geometry
+  transforms or array insertion.
 
 
-### Car-light crash guards
-The graphics loader now bounds-checks the car index and 14-entry light arrays
-before registering any headlight, tail-light or brake-light node. It also
-checks allocation before clearing the per-car table and safely handles an
-empty or failed allocation path.
+### Car-light bounds safety
+- Car-light registration rejects null cars, invalid car indexes, missing
+  anchors and entries beyond the fixed per-car light capacity before any
+  array write.
+- The car-light table now checks non-positive counts and allocation failure
+  before initialization; shutdown tolerates missing allocations.
+- Python regression tests cover capacity ordering and allocation checks.
 
 
-### Particle-system safety
-The smoke and exhaust particle system now validates per-car timer indexes,
-checks allocation outcomes and tolerates missing wheel surface, track or
-instrument data. Invalid smoke settings are bounded before allocating timers
-or updating particles. The change is intended to avoid malformed-content and
-partial-initialization crashes without changing valid particle behaviour.
+### Smoke-system crash guards
+- Smoke initialization validates the configured particle count, delta and
+  lifetime, bounds particle count, and handles timer/list allocation failure.
+- Per-car smoke updates reject invalid car indexes or incomplete resources
+  before indexing wheel/exhaust timers.
+- Missing wheel surface/material data uses safe default particle parameters;
+  missing track data and invalid exhaust instrument values are guarded.
+- Shutdown cleans up safely even after partial initialization.
 
 
-### Brake heat and fade
-The simulator's existing brake temperature state now contributes to braking
-torque. Fade starts only after the normalized thermal value exceeds 0.65 and
-increases smoothly to a maximum 28% reduction at full heat. The thermal model
-bounds pressure, rotor radius and rotational/vehicle speed, and explicitly
-initializes brake temperature after configuration.
+### Temperature-based brake fade
+- Each brake's existing normalized heat value now reduces brake torque
+  progressively above 65% temperature, reaching a bounded 28% reduction at
+  the hottest state.
+- Temperature input, brake pressure, rotor radius and wheel/car speed are
+  finite-checked and bounded before thermal updates.
+- Brake temperature is explicitly initialized to cold on configuration.
+- Standalone C++ tests cover cold brakes, fade onset, hot brakes and invalid
+  input. Existing ABS/TCL logic remains upstream of the thermal fade.
+
+
+### Brake-temperature telemetry
+- The live brake temperature from each simulated wheel is now exported to
+  the car's public telemetry structure.
+- The advanced tyre/brake panel displays four per-wheel brake temperature
+  bars, shifting from cool blue toward hot orange with the normalized heat.

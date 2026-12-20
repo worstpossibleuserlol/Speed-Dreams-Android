@@ -452,6 +452,14 @@ cGrBoard::grDispGGraph()
         glVertex2f(X1 + 25.0f, Y1 + 30.0f + 20.0f * s);
         glVertex2f(X1 + 21.67f, Y1 + 30.0f + 20.0f * s);
 
+        // Per-wheel brake temperature (cool blue to hot orange).
+        s = (tdble)MAX(0.0f, MIN(1.0f, car_->_brakeTemp(0)));
+        glColor4f(0.15f + 0.85f * s, 0.72f * (1.0f - s), 0.08f, 0.9f);
+        glVertex2f(X1 + 18.33f, Y1 + 30.0f);
+        glVertex2f(X1 + 21.67f, Y1 + 30.0f);
+        glVertex2f(X1 + 21.67f, Y1 + 30.0f + 20.0f * s);
+        glVertex2f(X1 + 18.33f, Y1 + 30.0f + 20.0f * s);
+
         // FL wheel
         s = car_->_wheelSlipNorm(1)/car_->_wheelSlipOpt(1);
         if (s > 1.0) {
@@ -511,6 +519,14 @@ cGrBoard::grDispGGraph()
         glVertex2f(X1 - 25.0f, Y1 + 30.0f);
         glVertex2f(X1 - 25.0f, Y1 + 30.0f + 20.0f * s);
         glVertex2f(X1 - 21.67f, Y1 + 30.0f + 20.0f * s);
+
+        // Per-wheel brake temperature (cool blue to hot orange).
+        s = (tdble)MAX(0.0f, MIN(1.0f, car_->_brakeTemp(1)));
+        glColor4f(0.15f + 0.85f * s, 0.72f * (1.0f - s), 0.08f, 0.9f);
+        glVertex2f(X1 - 18.33f, Y1 + 30.0f);
+        glVertex2f(X1 - 21.67f, Y1 + 30.0f);
+        glVertex2f(X1 - 21.67f, Y1 + 30.0f + 20.0f * s);
+        glVertex2f(X1 - 18.33f, Y1 + 30.0f + 20.0f * s);
 
         // RR wheel
         s = car_->_wheelSlipNorm(2)/car_->_wheelSlipOpt(2);
@@ -572,6 +588,14 @@ cGrBoard::grDispGGraph()
         glVertex2f(X1 + 25.0f, Y1 - 50.0f + 20.0f * s);
         glVertex2f(X1 + 21.67f, Y1 - 50.0f + 20.0f * s);
 
+        // Per-wheel brake temperature (cool blue to hot orange).
+        s = (tdble)MAX(0.0f, MIN(1.0f, car_->_brakeTemp(2)));
+        glColor4f(0.15f + 0.85f * s, 0.72f * (1.0f - s), 0.08f, 0.9f);
+        glVertex2f(X1 + 18.33f, Y1 - 50.0f);
+        glVertex2f(X1 + 21.67f, Y1 - 50.0f);
+        glVertex2f(X1 + 21.67f, Y1 - 50.0f + 20.0f * s);
+        glVertex2f(X1 + 18.33f, Y1 - 50.0f + 20.0f * s);
+
         // RL wheel
         s = car_->_wheelSlipNorm(3)/car_->_wheelSlipOpt(3);
         if (s > 1.0) {
@@ -631,6 +655,13 @@ cGrBoard::grDispGGraph()
         glVertex2f(X1 - 25.0f, Y1 - 50.0f);
         glVertex2f(X1 - 25.0f, Y1 - 50.0f + 20.0f * s);
         glVertex2f(X1 - 21.67f, Y1 - 50.0f + 20.0f * s);
+        // Per-wheel brake temperature (cool blue to hot orange).
+        s = (tdble)MAX(0.0f, MIN(1.0f, car_->_brakeTemp(3)));
+        glColor4f(0.15f + 0.85f * s, 0.72f * (1.0f - s), 0.08f, 0.9f);
+        glVertex2f(X1 - 18.33f, Y1 - 50.0f);
+        glVertex2f(X1 - 21.67f, Y1 - 50.0f);
+        glVertex2f(X1 - 21.67f, Y1 - 50.0f + 20.0f * s);
+        glVertex2f(X1 - 18.33f, Y1 - 50.0f + 20.0f * s);
     }
 
     glEnd();

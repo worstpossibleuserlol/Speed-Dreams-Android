@@ -13,7 +13,7 @@ int main()
     assert(fadeFactor(0.0) == 1.0);
     assert(fadeFactor(0.65) == 1.0);
     assert(fadeFactor(0.825) < 1.0);
-    assert(fadeFactor(1.0) == 0.72);
+    assert(std::fabs(fadeFactor(1.0) - 0.72) < 1e-12);
     assert(fadeFactor(-1.0) == 1.0);
     assert(fadeFactor(inf) == 1.0);
     assert(std::isfinite(fadeFactor(nan)));
