@@ -87,3 +87,11 @@ A feature is complete only when its source and license are recorded, its asset l
 The official-content importer has verified 73 car archives and 74 track archives using HTTPS, declared-size, license and SHA-256 checks. The Android expansion now includes a separate safe installer that rechecks hashes, rejects unsafe archive entries, extracts the packages into the runtime cars/tracks roots and records license provenance. The new APK workflow downloads and stages these packages; this integration is pending the current CI run.
 
 The separate photorealism source bundle contains the pinned source repositories and their license/notice files. It is a source bundle, not a ready-to-use game installation, and its showcase sports-car model is not a drivable vehicle by itself.
+
+
+### Persistent windshield clearing
+The cockpit windshield effect now tracks wetness per visible bead. The
+animated blade uses its actual screen-space segment to clear only beads it
+passes over. Rain replenishes the droplets, and after precipitation stops the
+wiper continues while remaining water is gradually cleared or dries. This is
+still a fixed-function screen-space effect, not real glass refraction.

@@ -44,6 +44,7 @@ private:
 	float fov_width, fov_height;
 	double windshield_wiper_phase;
 	double windshield_effect_last_time;
+	double windshield_droplet_wetness[24];
 
 	static sgVec3 min_light;
 	static SGfloat streak_bright_nearmost_layer,

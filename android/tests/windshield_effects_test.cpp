@@ -41,5 +41,21 @@ int main()
     assert(safeHorizontalDrift(1000.0) == 0.08);
     assert(safeHorizontalDrift(-1000.0) == -0.08);
     assert(safeHorizontalDrift(nan) == 0.0);
+
+    // The wiper only clears beads lying close to the active blade segment.
+    assert(wiperBladeCoverage(0.0, 0.0, -0.5, 0.0, 0.5, 0.0, 0.05) > 0.99);
+    assert(wiperBladeCoverage(0.0, 0.2, -0.5, 0.0, 0.5, 0.0, 0.05) == 0.0);
+    assert(wiperBladeCoverage(0.7, 0.0, -0.5, 0.0, 0.5, 0.0, 0.05) == 0.0);
+    assert(wiperBladeCoverage(nan, inf, 0.0, 0.0, 0.0, 0.0, nan) == 0.0);
+
+    // Rain replenishes a bead; a blade pass clears it; dry weather slowly
+    // removes what remains after the rain has stopped.
+    const double wet = updateDropletWetness(0.2, 1.0, 0.1, 0.0);
+    assert(wet > 0.2 && wet <= 1.0);
+    const double wiped = updateDropletWetness(wet, 0.0, 0.1, 1.0);
+    assert(wiped < wet && wiped == 0.0);
+    const double drying = updateDropletWetness(0.5, 0.0, 0.1, 0.0);
+    assert(drying < 0.5 && drying > 0.0);
+    assert(updateDropletWetness(nan, inf, inf, nan) == 0.0);
     return 0;
 }

@@ -86,8 +86,11 @@ cGrRain::cGrRain() :
 	windshield_wiper_phase(0.0),
 	windshield_effect_last_time(0.0)
 {
-	for(int i = 0; i < MAX_RAIN_SLICE ; i++)
+	for(int i = 0; i < MAX_RAIN_SLICE; i++)
 		rainpos[i] = (float)ssgaRandom();
+
+	for(int i = 0; i < 24; i++)
+		windshield_droplet_wetness[i] = 0.0;
 }
 
 
@@ -254,15 +257,12 @@ void cGrRain::drawPrecipitation(int rain, double rain_norm, double pitch, double
 // mirror cameras must not receive a fake windshield overlay.
 void cGrRain::drawWindshieldEffects(int rain, double rain_norm, double hspeed)
 {
-    if (rain <= 0)
-        return;
-
     const double clockNow = GfTimeClock();
     double frameDelta = 0.0;
     if (std::isfinite(clockNow) && clockNow >= 0.0)
     {
         frameDelta = windshield_effect_last_time > 0.0
-            ? clockNow - windshield_effect_last_time
+            ? sdwindshield::clampFrameDelta(clockNow - windshield_effect_last_time)
             : 1.0 / 60.0;
         windshield_effect_last_time = clockNow;
     }
@@ -270,8 +270,6 @@ void cGrRain::drawWindshieldEffects(int rain, double rain_norm, double hspeed)
     const float intensity = (float)sdwindshield::clampUnit(
         (double)std::max(0, std::min(3, rain)) *
         sdwindshield::clampUnit(rain_norm) / 3.0);
-    if (intensity <= 0.0f)
-        return;
 
     static const GLfloat droplets[][2] = {
         {-0.82f, 0.66f}, {-0.61f, 0.34f}, {-0.39f, 0.77f},
@@ -283,6 +281,62 @@ void cGrRain::drawWindshieldEffects(int rain, double rain_norm, double hspeed)
         { 0.43f, 0.93f}, {-0.77f, 0.91f}, { 0.94f, 0.66f},
         {-0.54f,-0.34f}, { 0.18f,-0.31f}, { 0.68f,-0.39f}
     };
+    static const double dropletSpeeds[] = {
+        0.05, 0.08, 0.04, 0.07, 0.06, 0.10, 0.045, 0.075,
+        0.055, 0.09, 0.04, 0.065, 0.085, 0.05, 0.095, 0.06,
+        0.07, 0.035, 0.055, 0.045, 0.08, 0.065, 0.09, 0.05
+    };
+    static const double dropletPhases[] = {
+        0.02, 0.41, 0.18, 0.72, 0.55, 0.30, 0.87, 0.12,
+        0.64, 0.22, 0.48, 0.91, 0.34, 0.77, 0.06, 0.59,
+        0.26, 0.82, 0.15, 0.68, 0.39, 0.95, 0.51, 0.09
+    };
+
+    const float drift = (float)sdwindshield::safeHorizontalDrift(hspeed);
+    const double animationTime = std::max(0.0, safeNow);
+    const float pivotX = -0.08f;
+    const float pivotY = -0.84f;
+    const double activity = intensity > 0.0f ? intensity : 0.15;
+    windshield_wiper_phase = sdwindshield::advanceWiperPhase(
+        windshield_wiper_phase, frameDelta, activity);
+    const double sweep = 0.5 - 0.5 * cos(windshield_wiper_phase * 2.0 * SG_PI);
+    const double angle = -0.92 + sweep * 1.84;
+    const float tipX = pivotX + (float)(cos(angle) * 0.78);
+    const float tipY = pivotY + (float)(sin(angle) * 0.56);
+
+    float dropletX[24];
+    float dropletY[24];
+    double dropletWetness[24];
+    bool hasWater = false;
+    double maxWetness = 0.0;
+    for (unsigned int i = 0; i < sizeof(droplets) / sizeof(droplets[0]); ++i)
+    {
+        const double travel = sdwindshield::dropletTravel(
+            animationTime, dropletSpeeds[i], dropletPhases[i]);
+        const float y = (float)sdwindshield::wrappedDropletY(
+            droplets[i][1], travel);
+        const float sway = (float)(sin(animationTime * 0.45 + i * 1.7) * 0.006);
+        const float x = std::max(-0.98f, std::min(0.98f,
+            droplets[i][0] - drift + sway));
+        const double bladeCoverage = sdwindshield::wiperBladeCoverage(
+            x, y, pivotX, pivotY, tipX, tipY, 0.045);
+        const double wetness = sdwindshield::updateDropletWetness(
+            windshield_droplet_wetness[i], intensity, frameDelta, bladeCoverage);
+        windshield_droplet_wetness[i] = wetness;
+        dropletX[i] = x;
+        dropletY[i] = y;
+        dropletWetness[i] = wetness;
+        if (wetness > 0.005)
+        {
+            hasWater = true;
+            maxWetness = std::max(maxWetness, wetness);
+        }
+    }
+
+    // Once rain stops, existing beads remain on the glass. The wiper keeps
+    // cycling while water remains and progressively clears each bead.
+    if (!hasWater)
+        return;
 
     // Preserve the legacy renderer state because this overlay runs inside the
     // normal scene pass and must not affect the next camera or UI draw.
@@ -322,75 +376,44 @@ void cGrRain::drawWindshieldEffects(int rain, double rain_norm, double hspeed)
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(GL_FALSE);
 
-    // Each bead moves continuously down the glass. Time-based offsets keep
-    // the effect stable at 30/60/120 FPS instead of advancing once per frame.
-    static const double dropletSpeeds[] = {
-        0.05, 0.08, 0.04, 0.07, 0.06, 0.10, 0.045, 0.075,
-        0.055, 0.09, 0.04, 0.065, 0.085, 0.05, 0.095, 0.06,
-        0.07, 0.035, 0.055, 0.045, 0.08, 0.065, 0.09, 0.05
-    };
-    static const double dropletPhases[] = {
-        0.02, 0.41, 0.18, 0.72, 0.55, 0.30, 0.87, 0.12,
-        0.64, 0.22, 0.48, 0.91, 0.34, 0.77, 0.06, 0.59,
-        0.26, 0.82, 0.15, 0.68, 0.39, 0.95, 0.51, 0.09
-    };
-    const float drift = (float)sdwindshield::safeHorizontalDrift(hspeed);
-    const double animationTime = std::max(0.0, safeNow);
-    const float tailLength = 0.006f + intensity * 0.025f;
-
+    // Render water beads with per-droplet wetness. The wiper clears the
+    // droplets it crosses instead of drawing a blade over unchanged water.
+    const float tailLength = 0.006f + (float)maxWetness * 0.025f;
     glLineWidth(1.0f);
     glBegin(GL_LINES);
     for (unsigned int i = 0; i < sizeof(droplets) / sizeof(droplets[0]); ++i)
     {
-        const double travel = sdwindshield::dropletTravel(
-            animationTime, dropletSpeeds[i], dropletPhases[i]);
-        const float y = (float)sdwindshield::wrappedDropletY(
-            droplets[i][1], travel);
-        const float sway = (float)(sin(animationTime * 0.45 + i * 1.7) * 0.006);
-        const float x = std::max(-0.98f, std::min(0.98f,
-            droplets[i][0] - drift + sway));
-        const float alpha = 0.06f + intensity * 0.13f;
+        if (dropletWetness[i] <= 0.005)
+            continue;
+        const float alpha = (float)((0.06 + maxWetness * 0.13) * dropletWetness[i]);
         glColor4f(0.68f, 0.82f, 0.94f, alpha);
-        glVertex2f(x, y + tailLength * 0.6f);
-        glVertex2f(x + drift * 0.12f, y - tailLength);
+        glVertex2f(dropletX[i], dropletY[i] + tailLength * 0.6f);
+        glVertex2f(dropletX[i] + drift * 0.12f, dropletY[i] - tailLength);
     }
     glEnd();
 
-    glPointSize(2.0f + intensity * 1.5f);
-    glColor4f(0.82f, 0.91f, 0.98f, 0.12f + intensity * 0.24f);
+    glPointSize(2.0f + (float)maxWetness * 1.5f);
     glBegin(GL_POINTS);
     for (unsigned int i = 0; i < sizeof(droplets) / sizeof(droplets[0]); ++i)
     {
-        const double travel = sdwindshield::dropletTravel(
-            animationTime, dropletSpeeds[i], dropletPhases[i]);
-        const float y = (float)sdwindshield::wrappedDropletY(
-            droplets[i][1], travel);
-        const float sway = (float)(sin(animationTime * 0.45 + i * 1.7) * 0.006);
-        const float x = std::max(-0.98f, std::min(0.98f,
-            droplets[i][0] - drift + sway));
-        glVertex2f(x, y);
+        if (dropletWetness[i] <= 0.005)
+            continue;
+        const float alpha = (float)((0.12 + maxWetness * 0.24) * dropletWetness[i]);
+        glColor4f(0.82f, 0.91f, 0.98f, alpha);
+        glVertex2f(dropletX[i], dropletY[i]);
     }
     glEnd();
 
-    // The sweep phase is elapsed-time based, so wiper speed does not change
-    // with the device frame rate.
-    windshield_wiper_phase = sdwindshield::advanceWiperPhase(
-        windshield_wiper_phase, frameDelta, intensity);
-    const double sweep = 0.5 - 0.5 * cos(windshield_wiper_phase * 2.0 * SG_PI);
-    const double angle = -0.92 + sweep * 1.84;
-    const float pivotX = -0.08f;
-    const float pivotY = -0.84f;
-    const float tipX = pivotX + (float)(cos(angle) * 0.78);
-    const float tipY = pivotY + (float)(sin(angle) * 0.56);
-
+    // The blade remains visible while the glass is wet, including briefly
+    // after precipitation ends, so the final beads are visibly swept away.
     glLineWidth(3.0f);
-    glColor4f(0.025f, 0.035f, 0.045f, 0.72f);
+    glColor4f(0.025f, 0.035f, 0.045f, (float)(0.35 + maxWetness * 0.37));
     glBegin(GL_LINES);
     glVertex2f(pivotX, pivotY);
     glVertex2f(tipX, tipY);
     glEnd();
     glLineWidth(1.0f);
-    glColor4f(0.60f, 0.70f, 0.76f, 0.42f);
+    glColor4f(0.60f, 0.70f, 0.76f, (float)(0.20 + maxWetness * 0.22));
     glBegin(GL_LINES);
     glVertex2f(pivotX, pivotY + 0.012f);
     glVertex2f(tipX, tipY + 0.012f);

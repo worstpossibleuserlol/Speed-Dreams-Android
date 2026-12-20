@@ -41,6 +41,10 @@ or asset count as proof that a feature works in-game.
   and is not drawn over chase or mirror cameras.
 - Standalone C++ regression tests cover frame-rate independence, invalid time
   values, droplet wrapping, and bounded speed/drift.
+- Each windshield bead now retains its own wetness after rain stops. A blade
+  sweep clears beads near its segment, rain replenishes them, and dry weather
+  gradually removes the remaining water. The wiper continues briefly after
+  precipitation ends until the glass is clear.
 
 This is a lightweight cockpit effect for the existing fixed-function renderer;
 it is not a glass refraction or physically simulated fluid solver.

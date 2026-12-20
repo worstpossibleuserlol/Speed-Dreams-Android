@@ -55,6 +55,53 @@ inline double wrappedDropletY(double baseY, double travel)
     return y;
 }
 
+inline double wiperBladeCoverage(double x, double y,
+                                 double pivotX, double pivotY,
+                                 double tipX, double tipY,
+                                 double halfWidth)
+{
+    x = finiteOr(x, 0.0);
+    y = finiteOr(y, 0.0);
+    pivotX = finiteOr(pivotX, 0.0);
+    pivotY = finiteOr(pivotY, 0.0);
+    tipX = finiteOr(tipX, pivotX);
+    tipY = finiteOr(tipY, pivotY);
+
+    const double dx = tipX - pivotX;
+    const double dy = tipY - pivotY;
+    const double lengthSquared = dx * dx + dy * dy;
+    if (!std::isfinite(lengthSquared) || lengthSquared < 1e-8)
+        return 0.0;
+
+    const double projection = ((x - pivotX) * dx + (y - pivotY) * dy)
+                            / lengthSquared;
+    if (projection < 0.0 || projection > 1.0)
+        return 0.0;
+
+    const double closestX = pivotX + projection * dx;
+    const double closestY = pivotY + projection * dy;
+    const double distance = std::sqrt(
+        (x - closestX) * (x - closestX) +
+        (y - closestY) * (y - closestY));
+    const double width = std::max(0.001, std::fabs(finiteOr(halfWidth, 0.045)));
+    return clampUnit(1.0 - distance / width);
+}
+
+// Persistent per-droplet water state. Rain replenishes beads, natural drying
+// removes a small amount, and blade coverage removes water much faster.
+inline double updateDropletWetness(double currentWetness, double rainIntensity,
+                                   double deltaSeconds, double bladeCoverage)
+{
+    const double dt = clampFrameDelta(deltaSeconds);
+    const double wetness = clampUnit(currentWetness);
+    const double rain = clampUnit(rainIntensity);
+    const double coverage = clampUnit(bladeCoverage);
+    const double replenishment = rain * 0.75 * dt;
+    const double drying = (0.025 + (1.0 - rain) * 0.045) * dt;
+    const double wiping = coverage * 7.0 * dt;
+    return clampUnit(wetness + replenishment - drying - wiping);
+}
+
 inline double safeHorizontalSpeed(double speed)
 {
     return std::max(0.0, std::min(400.0, std::fabs(finiteOr(speed, 0.0))));
