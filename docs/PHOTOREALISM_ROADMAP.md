@@ -75,7 +75,7 @@ Do not quietly lower texture quality, disable reflections, remove weather or red
 | Minimum | MediaTek Dimensity 6400 |
 | Recommended | MediaTek Dimensity 7050 |
 
-These are project targets, not verified compatibility claims. The Android GL4ES + GLU foundation and 200-material manifest checks pass. The full-engine and APK workflow is under active CI verification; no successful full-engine APK, device launch, full-game render or device benchmark has been verified yet.
+These are project targets, not verified compatibility claims. The full Speed Dreams engine ARM64 compile and debug APK packaging passed in GitHub Actions run 50630554464, including native-module, 200-material, APK-content and 16 KB alignment checks. The current weather and official-content expansion is being revalidated in a new CI run. Physical-device launch, full-game rendering and device benchmarks remain unverified.
 
 ## Acceptance gates
 
@@ -84,6 +84,6 @@ A feature is complete only when its source and license are recorded, its asset l
 
 ## Verified content acquisition
 
-The official-content importer has completed a license-filtered download of 73 car archives and 74 track archives. Each included package passed HTTPS, declared-size and SHA-256 verification. They are retained as a separate GitHub Actions artifact; they are not extracted by the importer and are not currently part of the Android APK staging script. The Android APK currently stages the pinned Speed Dreams base-data tree and the 200 selected CC0 materials.
+The official-content importer has verified 73 car archives and 74 track archives using HTTPS, declared-size, license and SHA-256 checks. The Android expansion now includes a separate safe installer that rechecks hashes, rejects unsafe archive entries, extracts the packages into the runtime cars/tracks roots and records license provenance. The new APK workflow downloads and stages these packages; this integration is pending the current CI run.
 
 The separate photorealism source bundle contains the pinned source repositories and their license/notice files. It is a source bundle, not a ready-to-use game installation, and its showcase sports-car model is not a drivable vehicle by itself.
