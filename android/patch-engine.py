@@ -709,6 +709,33 @@ ENDMACRO(ADD_SDL2_MIXER_LIBRARY TARGET)"""
     text = replace_exact(
         path,
         text,
+        "#include <cctype>\n",
+        "#include <cctype>\n#include <cstdio>\n#include <cstring>\n#include <tgf.h>\n",
+    )
+    text = replace_exact(
+        path,
+        text,
+        """void grssgLoaderOptions::makeTexturePath(char* path, const char *fname) const
+{
+    ulFindFile(path, texture_dir, fname, 0) ;
+}""",
+        """void grssgLoaderOptions::makeTexturePath(char* path, const char *fname) const
+{
+#if defined(__ANDROID__)
+    // Project CC0 material maps live in the Android data root, outside the
+    // legacy PLIB texture search list used by installed desktop builds.
+    if (fname && std::strncmp(fname, "sd-enhanced/", 12) == 0 && GfDataDir()) {
+        std::snprintf(path, 1024, "%stextures/%s", GfDataDir(), fname);
+        if (GfFileExists(path))
+            return;
+    }
+#endif
+    ulFindFile(path, texture_dir, fname, 0) ;
+}""",
+    )
+    text = replace_exact(
+        path,
+        text,
         ": ssgLoaderOptions(), _bTextureMipMap(bTextureMipMap), _bTextureMapping(false)",
         ": ssgLoaderOptions(), _bTextureMipMap(bTextureMipMap), _bTextureMapping(false),\n"
         "  _bEnhancedTrackMaterials(false), _autoMappedTexture()",
