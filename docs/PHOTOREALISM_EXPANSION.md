@@ -52,6 +52,11 @@ it is not a glass refraction or physically simulated fluid solver.
 - Package license and source metadata are written into the installed game data.
 - The Android build now downloads and stages these packages; CI must pass before
   the complete pack set is considered integrated.
+- The AC3D model loader now bounds-checks its fixed material table, rejects
+  out-of-range material indices with a safe neutral material, and preserves
+  material numbering when a malformed MATERIAL entry is encountered. This
+  prevents malformed/imported model data from indexing outside the material
+  arrays.
 
 ### Android shell UI
 - The first-run installer has a branded title, edition subtitle, clearer

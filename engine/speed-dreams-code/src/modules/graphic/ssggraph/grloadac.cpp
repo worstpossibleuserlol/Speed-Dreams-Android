@@ -136,9 +136,20 @@ static char		*current_data = 0 ;
 static int last_num_kids = -1 ;
 static int current_flags = -1 ;
 
-#define MAX_MATERIALS 1000    /* This *ought* to be enough! */
+#define MAX_MATERIALS 1000
 static _ssgMaterial   *mlist    [ MAX_MATERIALS ] ;
 static sgVec4         *clist    [ MAX_MATERIALS ] ;
+
+// Invalid or missing AC3D material references fall back to a neutral,
+// non-null material instead of dereferencing an unchecked array entry.
+static _ssgMaterial fallback_material = {
+    {0.04f, 0.04f, 0.04f, 1.0f},
+    {0.00f, 0.00f, 0.00f, 1.0f},
+    {0.20f, 0.20f, 0.20f, 1.0f},
+    {0.70f, 0.70f, 0.70f, 1.0f},
+    16.0f
+};
+static sgVec4 fallback_colour[1] = {{0.70f, 0.70f, 0.70f, 1.0f}};
 
 static sgMat4 current_matrix ;
 static sgVec2 texrep ;
@@ -426,6 +437,14 @@ static int do_obj_light ( char * ) { return OBJ_LIGHT ; }
 
 static int do_material ( char *s )
 {
+  if (num_materials >= MAX_MATERIALS)
+  {
+    ulSetError(UL_WARNING,
+               "grloadac: material table limit (%d) reached; ignoring extra MATERIAL",
+               MAX_MATERIALS);
+    return PARSE_CONT;
+  }
+
   std::string name; // not used
   sgVec4 rgb  ;
   sgVec4 amb  ;
@@ -482,6 +501,12 @@ static int do_material ( char *s )
     //#537: Limiting error message length, as PLIB error handler
     // can store only 1024 bytes
     ulSetError ( UL_WARNING, "grloadac:do_material: Can't parse this MATERIAL: %512s", s ) ;
+    // Preserve AC3D material numbering while substituting a safe neutral entry.
+    mlist[num_materials] = new _ssgMaterial(fallback_material);
+    clist[num_materials] = new sgVec4[1];
+    sgCopyVec4(clist[num_materials][0], fallback_colour[0]);
+    num_materials++;
+    return PARSE_CONT;
   }
   else
   {
@@ -918,12 +943,22 @@ static int do_surf     ( char *s )
 
 static int do_mat ( char *s )
 {
-  int mat = strtol ( s, 0, 0 ) ;
+  const long mat = strtol(s, 0, 0);
 
-  current_material = mlist [ mat ] ;
-  current_colour   = clist [ mat ] ;
+  if (mat < 0 || mat >= num_materials || mat >= MAX_MATERIALS
+      || !mlist[mat] || !clist[mat])
+  {
+    ulSetError(UL_WARNING,
+               "grloadac: invalid AC3D material index %ld; using fallback material",
+               mat);
+    current_material = &fallback_material;
+    current_colour = fallback_colour;
+    return PARSE_CONT;
+  }
 
-  return PARSE_CONT ;
+  current_material = mlist[mat];
+  current_colour = clist[mat];
+  return PARSE_CONT;
 }
 
 
@@ -1213,8 +1248,8 @@ static ssgEntity *myssgLoadAC ( const char *fname, const grssgLoaderOptions* opt
   num_materials = 0 ;
   vtab = 0 ;
 
-  current_material = 0 ;
-  current_colour   = 0 ;
+  current_material = &fallback_material;
+  current_colour   = fallback_colour;
   current_tfname   = 0 ;
   current_branch   = 0 ;
 
