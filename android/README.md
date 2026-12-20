@@ -36,3 +36,34 @@ This avoids pretending that an OpenGL ES context alone makes the existing deskto
 The engine's Android dependency set is not yet vendored/built here. SDL2, SDL2_mixer, PLIB, OpenAL, Ogg/Vorbis, ENet, PNG/JPEG, zlib and CURL still need Android-compatible builds or package configs. The initial CMake profile keeps OSG off until its OpenSceneGraph dependency is ported. Game data is also not bundled, so `SD_ASSUME_DATADIR` permits compilation configuration but does not make the game runnable.
 
 No APK, native library build, device launch, touch-control test or renderer benchmark has been produced by this commit. Those are explicit next validation gates.
+
+
+## Enhanced texture integration
+
+The Android SSG track loader now enables a filename-based material substitution
+table for track AC3D textures. Recognized source names are routed to a curated
+2K colour/diffuse map from each of the four CC0 collections:
+
+- asphalt / tarmac / road → Asphalt004
+- painted metal / steel / barrier / guardrail / fence → PaintedMetal003
+- tile / concrete / pavement / sidewalk / curb → Tiles005
+- mud → Poly Haven Muddy Tracks
+- gravel / rock / terrain → Poly Haven Rocky Gravel
+- dirt / sand / soil → Poly Haven Park Dirt
+- grass / ground → Poly Haven Mud Forest
+
+Unrecognized names keep their original textures. The mappings are heuristics
+based on texture filename tokens; they should be refined against the packaged
+track-data inventory before release.
+
+CMake stages seven selected 2K material folders into
+`data/textures/sd-enhanced` and installs their JPG maps, including the
+companion normal, roughness, AO and displacement files where provided. The
+existing SSG fixed-function path currently loads the colour/diffuse map only:
+the companion PBR maps are packaged but **are not yet sampled by a normal-
+mapping/roughness shader**. Full PBR rendering is a separate renderer task.
+
+This integration is source-level only at this point. The Android NDK dependency
+stack, game-data package, APK build, on-device rendering, texture path lookup,
+and visual/performance validation remain outstanding. No successful Android
+build or in-game test is claimed.
