@@ -396,14 +396,14 @@ def main() -> int:
     text = replace_exact(
         path,
         text,
-        "SD_ADD_EXECUTABLE(\${_TARGET_NAME} \${_SOURCES})",
+        "SD_ADD_EXECUTABLE(${_TARGET_NAME} ${_SOURCES})",
         "IF(ANDROID)\n"
-        "    ADD_LIBRARY(\${_TARGET_NAME} SHARED \${_SOURCES})\n"
-        "    SET_TARGET_PROPERTIES(\${_TARGET_NAME} PROPERTIES\n"
+        "    ADD_LIBRARY(${_TARGET_NAME} SHARED ${_SOURCES})\n"
+        "    SET_TARGET_PROPERTIES(${_TARGET_NAME} PROPERTIES\n"
         "        OUTPUT_NAME main\n"
-        "        LIBRARY_OUTPUT_DIRECTORY \"\${CMAKE_BINARY_DIR}/lib\")\n"
+        "        LIBRARY_OUTPUT_DIRECTORY \"${CMAKE_BINARY_DIR}/lib\")\n"
         "ELSE()\n"
-        "    SD_ADD_EXECUTABLE(\${_TARGET_NAME} \${_SOURCES})\n"
+        "    SD_ADD_EXECUTABLE(${_TARGET_NAME} ${_SOURCES})\n"
         "ENDIF()",
     )
     staged[path] = text
