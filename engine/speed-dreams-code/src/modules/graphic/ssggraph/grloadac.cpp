@@ -108,6 +108,14 @@ static int totalnv = 0;
 static int totalstripe = 0;
 static int usenormal = FALSE;
 static int nv = 0;
+static bool loader_failed = false;
+
+// Mobile-safe limits for untrusted or malformed AC3D model data.
+static const long MAX_SAFE_AC3D_VERTICES = 500000;
+static const long MAX_SAFE_AC3D_REFS = 500000;
+static const long MAX_SAFE_AC3D_SURFACES = 500000;
+static const long MAX_SAFE_AC3D_CHILDREN = 500000;
+static const long MAX_SAFE_AC3D_DATA_BYTES = 16 * 1024 * 1024;
 
 static int isacar = FALSE;
 static int isawheel = FALSE;
@@ -154,6 +162,22 @@ static sgVec4 fallback_colour[1] = {{0.70f, 0.70f, 0.70f, 1.0f}};
 static sgMat4 current_matrix ;
 static sgVec2 texrep ;
 static sgVec2 texoff ;
+
+// Release the loader's own references; completed SSG leaves retain theirs.
+static void clearLoaderArrays()
+{
+    delete [] vtab; vtab = 0;
+    delete [] ntab; ntab = 0;
+    delete [] t0tab; t0tab = 0;
+    delete [] t1tab; t1tab = 0;
+    delete [] t2tab; t2tab = 0;
+    delete [] t3tab; t3tab = 0;
+    ssgDeRefDelete(vertlist); vertlist = 0;
+    ssgDeRefDelete(striplist); striplist = 0;
+    nv = 0;
+    totalnv = 0;
+    totalstripe = 0;
+}
 
 // Parser state automaton "call-backs" ===================================================
 static int do_material ( char *s ) ;
@@ -567,7 +591,7 @@ static int do_object   ( char * s  )
     current_branch->addKid ( tr ) ;
     current_branch = tr ;
 
-    while ( FGETS ( buffer, 1024, loader_fd ) )
+    while (!loader_failed && FGETS ( buffer, 1024, loader_fd ) )
         if ( search ( object_tags, buffer ) == PARSE_POP )
             break ;
 
@@ -616,30 +640,52 @@ static int do_name ( char *s )
 
 static int do_data     ( char *s )
 {
-  int len = strtol ( s, 0, 0 ) ;
-
-  current_data = new char [ len + 1 ] ;
-
-  for ( int i = 0 ; i < len ; i++ )
-    current_data [ i ] = FGETC ( loader_fd ) ;
-
-  current_data [ len ] = '\0' ;
-
-  char c = FGETC ( loader_fd ) ;  /* Final RETURN */
-  if (c == '\r') /* check for windows line ending */
-      c = FGETC(loader_fd);
-
-  ssgBranch *br = current_options->createBranch ( current_data ) ;
-
-  if ( br )
+  const long dataLength = strtol(s, 0, 0);
+  if (dataLength < 0 || dataLength > MAX_SAFE_AC3D_DATA_BYTES)
   {
-    current_branch->addKid ( br ) ;
-    current_branch = br ;
+    ulSetError(UL_FATAL, "ac_to_gl: invalid embedded data size %ld.", dataLength);
+    loader_failed = true;
+    return PARSE_CONT;
   }
 
-  current_data = 0 ;
+  current_data = new char[(size_t)dataLength + 1];
+  for (long i = 0; i < dataLength; ++i)
+  {
+    const int byteValue = FGETC(loader_fd);
+    if (byteValue < 0)
+    {
+      ulSetError(UL_FATAL, "ac_to_gl: unexpected end of file in embedded data.");
+      delete [] current_data;
+      current_data = 0;
+      loader_failed = true;
+      return PARSE_CONT;
+    }
+    current_data[i] = (char)byteValue;
+  }
+  current_data[dataLength] = '\0';
 
-  return PARSE_CONT ;
+  char c = FGETC(loader_fd);  /* Final RETURN */
+  if (c == '\r')
+      c = FGETC(loader_fd);
+  if (c < 0)
+  {
+    ulSetError(UL_FATAL, "ac_to_gl: missing line ending after embedded data.");
+    delete [] current_data;
+    current_data = 0;
+    loader_failed = true;
+    return PARSE_CONT;
+  }
+
+  ssgBranch *br = current_options->createBranch(current_data);
+  if (br)
+  {
+    current_branch->addKid(br);
+    current_branch = br;
+  }
+
+  delete [] current_data;
+  current_data = 0;
+  return PARSE_CONT;
 }
 
 #define NOTEXTURE "empty_texture_no_mapping"
@@ -849,95 +895,123 @@ static int do_url      ( char *s )
 
 static int do_numvert  ( char *s )
 {
-  char buffer [ 1024 ] ;
+  char buffer[1024];
+  const long vertexCount = strtol(s, 0, 0);
 
-  nv = strtol ( s, 0, 0 ) ;
-
-  delete [] vtab ;
-  delete [] ntab ;
-  delete [] t0tab ;
-  delete [] t1tab ;
-  delete [] t2tab ;
-  delete [] t3tab ;
-  totalnv=nv;
-  totalstripe=0;
-
-  vtab = new sgVec3 [ nv ] ;
-  ntab = new sgVec3 [ nv ] ;
-  t0tab = new sgVec2 [ nv ] ;
-  t1tab = new sgVec2 [ nv ] ;
-  t2tab = new sgVec2 [ nv ] ;
-  t3tab = new sgVec2 [ nv ] ;
-  vertlist=new ssgIndexArray ();
-  striplist=new ssgIndexArray ();
-
-  for ( int i = 0 ; i < nv ; i++ )
+  if (vertexCount < 0 || vertexCount > MAX_SAFE_AC3D_VERTICES)
   {
-    FGETS ( buffer, 1024, loader_fd ) ;
-
-    if ( sscanf ( buffer, "%f %f %f %f %f %f",
-                          &vtab[i][0], &vtab[i][1], &vtab[i][2],&ntab[i][0], &ntab[i][1], &ntab[i][2] ) != 6 )
-      {
-    usenormal = FALSE;
-    if ( sscanf ( buffer, "%f %f %f",
-              &vtab[i][0], &vtab[i][1], &vtab[i][2] ) != 3 )
-      {
-        ulSetError ( UL_FATAL, "ac_to_gl: Illegal vertex record." ) ;
-      }
-      }
-    else
-      {
-    usenormal = TRUE;
-    float tmp  =  ntab[i][1] ;
-    ntab[i][1] = -ntab[i][2] ;
-    ntab[i][2] = tmp ;
-      }
-
-    float tmp  =  vtab[i][1] ;
-    vtab[i][1] = -vtab[i][2] ;
-    vtab[i][2] = tmp ;
-
-    if (vtab[i][0] >t_xmax)
-      t_xmax=vtab[i][0];
-    if (vtab[i][0] <t_xmin)
-      t_xmin=vtab[i][0];
-
-    if (vtab[i][1] >t_ymax)
-      t_ymax=vtab[i][1];
-    if (vtab[i][1] <t_ymin)
-      t_ymin=vtab[i][1];
-
+    ulSetError(UL_FATAL,
+               "ac_to_gl: vertex count %ld exceeds safe model limit (%ld).",
+               vertexCount, MAX_SAFE_AC3D_VERTICES);
+    loader_failed = true;
+    return PARSE_CONT;
   }
 
-  return PARSE_CONT ;
+  clearLoaderArrays();
+  nv = (int)vertexCount;
+  totalnv = nv;
+  if (nv == 0)
+    return PARSE_CONT;
+
+  vtab = new sgVec3[nv];
+  ntab = new sgVec3[nv];
+  t0tab = new sgVec2[nv];
+  t1tab = new sgVec2[nv];
+  t2tab = new sgVec2[nv];
+  t3tab = new sgVec2[nv];
+  vertlist = new ssgIndexArray();
+  striplist = new ssgIndexArray();
+
+  for (int i = 0; i < nv; ++i)
+  {
+    if (!FGETS(buffer, 1024, loader_fd))
+    {
+      ulSetError(UL_FATAL, "ac_to_gl: unexpected end of file in vertex table.");
+      loader_failed = true;
+      return PARSE_CONT;
+    }
+
+    if (sscanf(buffer, "%f %f %f %f %f %f",
+               &vtab[i][0], &vtab[i][1], &vtab[i][2],
+               &ntab[i][0], &ntab[i][1], &ntab[i][2]) != 6)
+    {
+      usenormal = FALSE;
+      if (sscanf(buffer, "%f %f %f",
+                 &vtab[i][0], &vtab[i][1], &vtab[i][2]) != 3)
+      {
+        ulSetError(UL_FATAL, "ac_to_gl: illegal vertex record.");
+        loader_failed = true;
+        return PARSE_CONT;
+      }
+    }
+    else
+    {
+      usenormal = TRUE;
+      const float tmpNormal = ntab[i][1];
+      ntab[i][1] = -ntab[i][2];
+      ntab[i][2] = tmpNormal;
+    }
+
+    const float tmpVertex = vtab[i][1];
+    vtab[i][1] = -vtab[i][2];
+    vtab[i][2] = tmpVertex;
+
+    if (vtab[i][0] > t_xmax) t_xmax = vtab[i][0];
+    if (vtab[i][0] < t_xmin) t_xmin = vtab[i][0];
+    if (vtab[i][1] > t_ymax) t_ymax = vtab[i][1];
+    if (vtab[i][1] < t_ymin) t_ymin = vtab[i][1];
+  }
+
+  return PARSE_CONT;
 }
 
 static int do_numsurf  ( char *s )
 {
-  int ns = strtol ( s, 0, 0 ) ;
-
-  for ( int i = 0 ; i < ns ; i++ )
+  const long surfaceCount = strtol(s, 0, 0);
+  if (surfaceCount < 0 || surfaceCount > MAX_SAFE_AC3D_SURFACES)
   {
-    char buffer [ 1024 ] ;
-
-    FGETS ( buffer, 1024, loader_fd ) ;
-    search ( surf_tag, buffer ) ;
+    ulSetError(UL_FATAL, "ac_to_gl: invalid surface count %ld.", surfaceCount);
+    loader_failed = true;
+    return PARSE_CONT;
   }
 
-  return PARSE_CONT ;
+  for (long i = 0; i < surfaceCount && !loader_failed; ++i)
+  {
+    char buffer[1024];
+    if (!FGETS(buffer, 1024, loader_fd))
+    {
+      ulSetError(UL_FATAL, "ac_to_gl: unexpected end of file in surface table.");
+      loader_failed = true;
+      break;
+    }
+    search(surf_tag, buffer);
+  }
+
+  return PARSE_CONT;
 }
 
 static int do_surf     ( char *s )
 {
-  current_flags = strtol ( s, 0, 0 ) ;
+  current_flags = strtol(s, 0, 0);
+  char buffer[1024];
+  bool completed = false;
 
-  char buffer [ 1024 ] ;
+  while (!loader_failed && FGETS(buffer, 1024, loader_fd))
+  {
+    if (search(surface_tags, buffer) == PARSE_POP)
+    {
+      completed = true;
+      break;
+    }
+  }
 
-  while ( FGETS ( buffer, 1024, loader_fd ) )
-    if ( search ( surface_tags, buffer ) == PARSE_POP )
-      break ;
+  if (!completed && !loader_failed)
+  {
+    ulSetError(UL_FATAL, "ac_to_gl: unterminated surface record.");
+    loader_failed = true;
+  }
 
-  return PARSE_CONT ;
+  return PARSE_CONT;
 }
 
 
@@ -964,12 +1038,24 @@ static int do_mat ( char *s )
 
 static int do_refs( char *s )
 {
-    int nrefs = strtol( s, 0, 0 );
+    const long referenceCount = strtol(s, 0, 0);
     char buffer[1024];
 
-    if (nrefs == 0) {
-        return PARSE_POP ;
+    if (referenceCount == 0)
+        return PARSE_POP;
+
+    if (referenceCount < 0 || referenceCount > MAX_SAFE_AC3D_REFS
+        || nv <= 0 || !vtab || !ntab || !t0tab || !t1tab || !t2tab || !t3tab
+        || !vertlist || !striplist)
+    {
+        ulSetError(UL_FATAL,
+                   "ac_to_gl: invalid ref count %ld or missing vertex table.",
+                   referenceCount);
+        loader_failed = true;
+        return PARSE_POP;
     }
+
+    const int nrefs = (int)referenceCount;
 
     // GfLogDebug("do_refs(nm=%d, m=0x%X) : ...\n", numTexMaps, bfTexMaps);
 
@@ -995,20 +1081,29 @@ static int do_refs( char *s )
 
     for (int i = 0; i < nrefs; i++)
     {
-        FGETS(buffer, 1024, loader_fd);
+        if (!FGETS(buffer, 1024, loader_fd))
+        {
+            ulSetError(UL_FATAL, "ac_to_gl: unexpected end of file in ref table.");
+            loader_failed = true;
+            break;
+        }
 
-        int vtx;
-        sgVec2 tc;
+        int vtx = -1;
+        sgVec2 tc = {0};
         sgVec2 tc1 = {0};
         sgVec2 tc2 = {0};
         sgVec2 tc3 = {0};
-        int tn =
-            sscanf ( buffer, "%d %f %f %f %f %f %f %f %f", &vtx,
-                     &tc[0],&tc[1], &tc1[0],&tc1[1], &tc2[0],&tc2[1], &tc3[0],&tc3[1]);
+        const int tn = sscanf(buffer, "%d %f %f %f %f %f %f %f %f", &vtx,
+                              &tc[0], &tc[1], &tc1[0], &tc1[1],
+                              &tc2[0], &tc2[1], &tc3[0], &tc3[1]);
 
-        if (tn < 3 )
+        if (tn < 3 || vtx < 0 || vtx >= nv)
         {
-            ulSetError ( UL_FATAL, "ac_to_gl: Illegal ref record not enough text coord." ) ;
+            ulSetError(UL_FATAL,
+                       "ac_to_gl: invalid ref record or vertex index %d (vertex count %d).",
+                       vtx, nv);
+            loader_failed = true;
+            break;
         }
 
         tc[0] *= texrep[0] ;
@@ -1055,6 +1150,17 @@ static int do_refs( char *s )
     if (usenormal)
         printf("use normal\n");
 #endif /* GUIONS */
+
+    if (loader_failed)
+    {
+        delete vlist;
+        delete tlist;
+        delete tlist1;
+        delete tlist2;
+        delete tlist3;
+        delete nrm;
+        return PARSE_POP;
+    }
 
     ssgColourArray *col = new ssgColourArray(1);
 
@@ -1157,7 +1263,15 @@ static int do_refs( char *s )
 
 static int do_kids ( char *s )
 {
-    last_num_kids = strtol(s, 0, 0);
+    const long childCount = strtol(s, 0, 0);
+    if (childCount < 0 || childCount > MAX_SAFE_AC3D_CHILDREN)
+    {
+        ulSetError(UL_FATAL, "ac_to_gl: invalid child count %ld.", childCount);
+        loader_failed = true;
+        last_num_kids = 0;
+        return PARSE_POP;
+    }
+    last_num_kids = (int)childCount;
 
     if (last_num_kids == 0 && usestrip && !inGroup)
     {
@@ -1246,7 +1360,8 @@ static ssgEntity *myssgLoadAC ( const char *fname, const grssgLoaderOptions* opt
   current_options->makeModelPath ( filename, fname ) ;
 
   num_materials = 0 ;
-  vtab = 0 ;
+  loader_failed = false;
+  clearLoaderArrays();
 
   current_material = &fallback_material;
   current_colour   = fallback_colour;
@@ -1300,16 +1415,25 @@ static ssgEntity *myssgLoadAC ( const char *fname, const grssgLoaderOptions* opt
 
   delete [] current_tfname;
   current_tfname = 0 ;
-  delete [] vtab ;
-  vtab = 0;
+  clearLoaderArrays();
 
-    int i;
-    for (i = 0; i < num_materials; i++) {
-        delete mlist[i];
-        delete [] clist[i];
-    }
+  int i;
+  for (i = 0; i < num_materials; i++) {
+      delete mlist[i];
+      delete [] clist[i];
+      mlist[i] = 0;
+      clist[i] = 0;
+  }
 
   FCLOSE ( loader_fd ) ;
+
+  if (loader_failed)
+  {
+      ulSetError(UL_FATAL, "ssgLoadAC: rejecting malformed or oversized model '%s'.", filename);
+      ssgDeRefDelete(current_branch);
+      current_branch = 0;
+      return 0;
+  }
 
   return current_branch ;
 

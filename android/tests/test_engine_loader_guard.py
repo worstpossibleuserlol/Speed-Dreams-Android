@@ -26,6 +26,30 @@ class Ac3dMaterialBoundsTests(unittest.TestCase):
         self.assertIn("current_colour = fallback_colour;", self.text)
         self.assertIn("static _ssgMaterial fallback_material", self.text)
 
+    def test_vertex_count_is_bounded_before_model_allocation(self):
+        body = self.text.split("static int do_numvert  ( char *s )", 1)[1].split(
+            "static int do_numsurf", 1
+        )[0]
+        guard = body.index("vertexCount < 0 || vertexCount > MAX_SAFE_AC3D_VERTICES")
+        allocation = body.index("vtab = new sgVec3[nv]")
+        self.assertLess(guard, allocation)
+        self.assertIn("if (!FGETS(buffer, 1024, loader_fd))", body)
+
+    def test_face_vertex_indices_are_checked_before_array_access(self):
+        body = self.text.split("static int do_refs( char *s )", 1)[1].split(
+            "static int do_kids", 1
+        )[0]
+        guard = body.index("tn < 3 || vtx < 0 || vtx >= nv")
+        index_read = body.index("t0tab[vtx][0]", guard)
+        self.assertLess(guard, index_read)
+        self.assertIn("referenceCount > MAX_SAFE_AC3D_REFS", body)
+
+    def test_surface_child_and_embedded_data_counts_are_bounded(self):
+        self.assertIn("surfaceCount > MAX_SAFE_AC3D_SURFACES", self.text)
+        self.assertIn("childCount > MAX_SAFE_AC3D_CHILDREN", self.text)
+        self.assertIn("dataLength > MAX_SAFE_AC3D_DATA_BYTES", self.text)
+        self.assertIn("unexpected end of file in embedded data", self.text)
+
     def test_malformed_material_keeps_its_slot_with_safe_values(self):
         malformed = self.text.index("Can't parse this MATERIAL", self.text.index("static int do_material"))
         fallback_copy = self.text.index("new _ssgMaterial(fallback_material)", malformed)
