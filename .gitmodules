@@ -1,0 +1,15 @@
+[submodule "assets/vendor/ambientcg-asphalt"]
+	path = assets/vendor/ambientcg-asphalt
+	url = https://github.com/zuujis-cc0/ambientcg-materials-asphalt.git
+
+[submodule "assets/vendor/polyhaven-ground-terrain"]
+	path = assets/vendor/polyhaven-ground-terrain
+	url = https://github.com/zuujis-cc0/polyhaven-textures-ground-and-terrain-4.git
+
+[submodule "assets/vendor/ambientcg-painted-metal"]
+	path = assets/vendor/ambientcg-painted-metal
+	url = https://github.com/zuujis-cc0/ambientcg-materials-painted-metal.git
+
+[submodule "assets/vendor/ambientcg-tiles"]
+	path = assets/vendor/ambientcg-tiles
+	url = https://github.com/zuujis-cc0/ambientcg-materials-tiles.git
