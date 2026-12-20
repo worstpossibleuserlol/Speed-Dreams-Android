@@ -83,10 +83,10 @@ def load_texture_manifest(path: Path) -> dict[str, list[str]]:
         groups[category].append(relative_path)
 
     expected = {
-        "asphalt": 22,
+        "asphalt": 23,
         "metal": 18,
         "tiles": 30,
-        "terrain": 30,
+        "terrain": 29,
         "stone": 20,
         "concrete": 20,
         "plastic": 20,
