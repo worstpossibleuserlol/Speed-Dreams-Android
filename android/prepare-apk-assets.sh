@@ -54,4 +54,24 @@ for required in \
     "${ABI_LIBS}/dandroid.so"; do
     [[ -s "${required}" ]] || { echo "Missing installed native library: ${required}" >&2; exit 4; }
 done
+python3 - "${DATA_DEST}/sd-enhanced/MANIFEST.json" "${DATA_DEST}" <<'PY'
+import json
+import pathlib
+import sys
+
+manifest_path = pathlib.Path(sys.argv[1])
+root = pathlib.Path(sys.argv[2]).resolve()
+manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+assert manifest.get("count") == 200, manifest.get("count")
+assert len(manifest.get("materials", [])) == 200
+checked = 0
+for material in manifest["materials"]:
+    for detail in material["downloaded_maps"].values():
+        target = (root / detail["target"]).resolve()
+        if root not in target.parents or not target.is_file():
+            raise SystemExit(f"Missing or unsafe staged material map: {detail['target']}")
+        checked += 1
+print(f"Verified all {checked} staged material maps for 200 materials.")
+PY
+
 echo "Staged $(find "${DATA_DEST}" -type f | wc -l) base-data files."
