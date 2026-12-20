@@ -80,8 +80,10 @@ jobs:
           python -m py_compile android/patch-engine.py
           python android/patch-engine.py engine/speed-dreams-code
 
-      - name: Test dynamic wet-surface model
+      - name: Test content installer and wet-surface model
         run: |
+          python3 -m py_compile tools/install_speed_dreams_content.py
+          python3 -m unittest discover -s android/tests -p 'test_official_content_installer.py' -v
           g++ -std=c++11 -Wall -Wextra -Werror \
             android/tests/weather_surface_test.cpp \
             -o /tmp/weather_surface_test
@@ -163,6 +165,14 @@ jobs:
           done
           echo "SDL Android entry library: $main_library"
           echo "Verified ARM64 GL4ES, graphics, sound, simulation and legacy UI modules."
+
+      - name: Download and verify official car and track packages
+        run: |
+          python3 tools/import_speed_dreams_content.py \
+            --kind all \
+            --manifest build/android-official-content/official-content.json \
+            --output-dir build/android-official-content/downloaded-content \
+            --download
 
       - name: Stage native libraries for the Android application
         run: |
