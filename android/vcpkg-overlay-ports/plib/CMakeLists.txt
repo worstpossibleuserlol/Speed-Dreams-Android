@@ -2,6 +2,12 @@ cmake_minimum_required(VERSION 3.3.0)
 
 project(plib VERSION 1.8.5)
 
+# PLIB 1.8.5 uses C++03-era register declarations. Keep this dependency
+# on the C++11 dialect used by the Speed Dreams engine.
+set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS ON)
+
 if(ANDROID)
     # PLIB 1.8.5 still uses the removed C++17 'register' storage-class keyword.
     # Keep this legacy dependency on C++14; the Speed Dreams engine itself
