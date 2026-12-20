@@ -266,3 +266,10 @@ The precipitation cone now returns before dividing when its slice count is
 zero or negative, caps the count before indexing its fixed rain-position
 array, and computes the animation phase through a finite bounded period
 helper. Invalid time/period values can no longer generate NaN streak vertices.
+
+
+### Car shadow projection guards
+The car-part renderer validates its stored car index against the current
+vehicle count before reading per-car transform data. Shadow texture coordinates
+now use a finite projection helper that handles degenerate extents, while
+environment angles and distance offsets are made finite before matrix setup.

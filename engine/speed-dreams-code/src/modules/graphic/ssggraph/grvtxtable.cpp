@@ -23,6 +23,7 @@
 #include "grmain.h"
 #include "grscene.h"	//grEnvState, grEnvShadowState, grEnvShadowStateOnCars
 #include "grcar.h"		//grCarInfo
+#include "shadow_projection.h"
 #include "grutil.h"
 #include "wet_track.h"
 
@@ -455,6 +456,9 @@ cgrVtxTableCarPart::cgrVtxTableCarPart(int nTexMaps, int carIndex,
 
 void cgrVtxTableCarPart::draw ()
 {
+	if (!grCarInfo || _carIndex < 0 || _carIndex >= grNbCars)
+		return;
+
 	if (!preDraw())
 		return;
 
@@ -488,6 +492,9 @@ void cgrVtxTableCarPart::draw ()
 
 void cgrVtxTableCarPart::draw_geometry ()
 {
+	if (!grCarInfo || _carIndex < 0 || _carIndex >= grNbCars)
+		return;
+
 	tdble ttx = 0;
 	tdble tty = 0;
 	tdble ttz = 0;
@@ -503,7 +510,7 @@ void cgrVtxTableCarPart::draw_geometry ()
 		axis[2] = 1;
 
 		glActiveTexture(GL_TEXTURE2_ARB);
-		sgMakeRotMat4(mat, grCarInfo[_carIndex].envAngle, axis);
+		sgMakeRotMat4(mat, (float)sdshadow::finiteOr(grCarInfo[_carIndex].envAngle, 0.0), axis);
 		glMatrixMode(GL_TEXTURE);
 		glLoadIdentity();
 		glMultMatrixf((float *)mat);
@@ -591,6 +598,9 @@ void cgrVtxTableCarPart::draw_geometry ()
 
 void cgrVtxTableCarPart::draw_geometry_array ()
 {
+	if (!grCarInfo || _carIndex < 0 || _carIndex >= grNbCars)
+		return;
+
 	TRACE_GL("cgrVtxTableCarPart::draw_geometry_array: start");
 
 	int num_colours = getNumColours();
@@ -614,7 +624,7 @@ void cgrVtxTableCarPart::draw_geometry_array ()
 		axis[2] = 1;
 
 		glActiveTexture(GL_TEXTURE2_ARB);
-		sgMakeRotMat4(mat, grCarInfo[_carIndex].envAngle, axis);
+		sgMakeRotMat4(mat, (float)sdshadow::finiteOr(grCarInfo[_carIndex].envAngle, 0.0), axis);
 		glMatrixMode(GL_TEXTURE);
 		glLoadIdentity();
 		glMultMatrixf((float *)mat);
@@ -623,8 +633,10 @@ void cgrVtxTableCarPart::draw_geometry_array ()
 	}
 
 	if (_nTexMaps > 3 && grEnvShadowStateOnCars) {
-		tdble xxx = (grCarInfo[_carIndex].px-shad_xmin)/(shad_xmax-shad_xmin);
-		tdble yyy = (grCarInfo[_carIndex].py-shad_ymin)/(shad_ymax-shad_ymin);
+		tdble xxx = sdshadow::projectedCoordinate(
+			grCarInfo[_carIndex].px, shad_xmin, shad_xmax);
+		tdble yyy = sdshadow::projectedCoordinate(
+			grCarInfo[_carIndex].py, shad_ymin, shad_ymax);
 
 		/* UP Vector for OpenGl */
 		axis[0]=0;
@@ -654,7 +666,7 @@ void cgrVtxTableCarPart::draw_geometry_array ()
 
 
 		glActiveTexture(GL_TEXTURE3_ARB);
-		sgMakeRotMat4(mat, grCarInfo[_carIndex].envAngle, axis);
+		sgMakeRotMat4(mat, (float)sdshadow::finiteOr(grCarInfo[_carIndex].envAngle, 0.0), axis);
 		glMatrixMode(GL_TEXTURE);
 		glLoadIdentity();
 

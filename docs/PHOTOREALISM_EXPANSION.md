@@ -351,3 +351,12 @@ their code, assets, tests and in-game evidence pass the acceptance rules above.
   finite modulo helper, and streak lengths are bounded before vertex creation.
 - Regression coverage exercises invalid clocks, zero/negative/non-finite
   periods, and invalid streak lengths.
+
+
+### Car shadow-map index and projection safety
+- Car-part drawing now rejects a missing car-info table or car indexes outside
+  the live car count before accessing per-car transforms.
+- Shadow-map projected coordinates use finite, bounded inputs and return the
+  texture centre when the projection extent is zero, reversed or invalid.
+- Environment rotation and distance offsets are protected from non-finite
+  values before building fixed-function texture matrices.
