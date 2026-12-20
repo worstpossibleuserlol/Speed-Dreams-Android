@@ -34,6 +34,9 @@ in the chunked bundle.
 - The material selector has deterministic category-based selection and
   leaves vehicle artwork, logos, windows, tyres and other protected texture
   names untouched.
+- The Android APK staging script downloads the 200 pinned diffuse maps directly
+  from their source commits, validates JPEG signatures and size limits, and
+  writes per-file SHA-256 checksums before packaging.
 - The asset release packages the pinned CC0 source trees in seven chunks:
   [photorealism asset release](https://github.com/worstpossibleuserlol/Speed-Dreams-Android/releases/tag/photorealism-assets-f6359664e3e1).
 

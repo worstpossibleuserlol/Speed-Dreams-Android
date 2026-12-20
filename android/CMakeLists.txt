@@ -13,6 +13,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 set(SD_ENGINE_SOURCE "${CMAKE_CURRENT_LIST_DIR}/../engine/speed-dreams-code")
 option(SD_ANDROID_BUILD_ENGINE "Build the complete Speed Dreams native engine" OFF)
+option(SD_ANDROID_ENHANCED_TRACK_MATERIALS "Enable the verified 200-map CC0 track material selector" ON)
 
 # Pinned GL4ES provides the legacy desktop GL API used by PLIB/SSG while it
 # renders through the GLES context supplied by SDL on Android.
@@ -77,6 +78,9 @@ if(SD_ANDROID_BUILD_ENGINE)
 
     # PLIB/SSG and legacy renderer sources include <GL/gl.h> directly.
     include_directories("${GL4ES_INCLUDE_DIR}")
+    if(SD_ANDROID_ENHANCED_TRACK_MATERIALS)
+        add_compile_definitions(SD_ENHANCED_TRACK_MATERIALS)
+    endif()
     list(PREPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake")
 
     add_subdirectory("${SD_ENGINE_SOURCE}" "${CMAKE_BINARY_DIR}/speed-dreams-engine")

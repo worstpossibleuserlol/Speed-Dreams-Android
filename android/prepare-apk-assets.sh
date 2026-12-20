@@ -14,6 +14,10 @@ rm -rf "${DATA_DEST}" "${LIB_DEST}"
 mkdir -p "${DATA_DEST}" "${LIB_DEST}"
 cp -a "${DATA_SOURCE}/data/." "${DATA_DEST}/"
 
+python3 "${ROOT}/android/download-materials.py" \
+    --manifest "${ROOT}/android/texture-materials.txt" \
+    --output "${DATA_DEST}"
+
 mkdir -p "${DATA_DEST}/licenses"
 while IFS= read -r -d '' license; do
     rel="${license#${DATA_SOURCE}/}"
