@@ -9,7 +9,7 @@ endif()
 # SDL2 is built as a static archive by the Android vcpkg triplet. Its Android
 # backend references NDK window, sensor, logging, EGL/GLES and OpenSL ES APIs.
 # Apply the platform libraries to engine targets created below.
-link_libraries(android log OpenSLES EGL GLESv2)
+link_libraries(android log OpenSLES EGL GLESv1_CM GLESv2)
 
 # NDK r27 needs explicit 16 KB ELF segment alignment on every shared object.
 add_link_options(

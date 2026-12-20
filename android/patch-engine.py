@@ -324,6 +324,23 @@ def main() -> int:
 
     staged: dict[Path, str] = {}
 
+    # SDL's static Android archive contains both GLES 1.x and GLES 2.x
+    # renderer objects. Its legacy renderer references GLES 1.1/OES symbols;
+    # Speed Dreams' SDL-linked targets also need GL4ES for desktop GL entry
+    # points. Link the compatibility library after SDL2 for every such target.
+    path = engine / "cmake/thirdpartydeps.cmake"
+    text = path.read_text(encoding="utf-8")
+    text = replace_exact(
+        path,
+        text,
+        "    TARGET_LINK_LIBRARIES(${TARGET} ${SDL2_LIBRARY})",
+        "    TARGET_LINK_LIBRARIES(${TARGET} ${SDL2_LIBRARY})\n"
+        "    IF(ANDROID)\n"
+        "      TARGET_LINK_LIBRARIES(${TARGET} GL)\n"
+        "    ENDIF(ANDROID)",
+    )
+    staged[path] = text
+
     # Skip X11 discovery on Android, but retain the Unix libdl check.
     path = engine / "cmake/checks.cmake"
     text = path.read_text(encoding="utf-8")
