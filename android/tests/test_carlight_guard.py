@@ -36,6 +36,17 @@ class CarLightCapacityTests(unittest.TestCase):
         self.assertLess(allocation, null_guard)
         self.assertLess(null_guard, initialize)
 
+    def test_link_and_update_paths_validate_car_index(self):
+        link = self.body("void grLinkCarlights(tCarElt *car)", "/* OLD version")
+        self.assertIn("!car || !theCarslight", link)
+        self.assertIn("car->index >= grCarLightCount", link)
+        update = self.body(
+            "void grUpdateCarlight(tCarElt *car,class cGrPerspCamera *curCam, int disp)",
+            "} // namespace ssggraph"
+        )
+        self.assertIn("!car || !theCarslight", update)
+        self.assertIn("car->index >= grCarLightCount", update)
+
     def test_nonpositive_car_count_is_rejected(self):
         body = self.body("void grInitCarlight(int index)", "void grShutdownCarlight")
         guard = body.index("if (index <= 0)")

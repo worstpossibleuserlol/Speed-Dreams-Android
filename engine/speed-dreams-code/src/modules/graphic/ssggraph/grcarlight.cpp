@@ -231,7 +231,7 @@ void grInitCarlight(int index)
 	if (!theCarslight)
 	{
 		grCarLightCount = 0;
-		GfLogError("grInitCarlight: unable to allocate car light table.\\n");
+		GfLogError("grInitCarlight: unable to allocate car light table.\n");
 		return;
 	}
 	grCarLightCount = index;
@@ -340,7 +340,7 @@ void grAddCarlight(tCarElt *car, int type, sgVec3 pos, double size)
 	if (lightIndex < 0 || lightIndex >= MAX_NUMBER_LIGHT ||
 		!carLights->lightAnchor)
 	{
-		GfLogWarning("grAddCarlight: invalid or excessive light entry rejected.\\n");
+		GfLogError("grAddCarlight: invalid or excessive light entry rejected.\n");
 		return;
 	}
 
@@ -392,6 +392,9 @@ void grAddCarlight(tCarElt *car, int type, sgVec3 pos, double size)
 
 void grLinkCarlights(tCarElt *car)
 {
+	if (!car || !theCarslight || !CarlightAnchor || car->index < 0 ||
+		car->index >= grCarLightCount || !theCarslight[car->index].lightAnchor)
+		return;
 	CarlightAnchor->addKid(theCarslight[car->index].lightAnchor);
 }
 
@@ -468,6 +471,10 @@ void grUpdateCarlight(tCarElt *car,class cGrPerspCamera *curCam, int disp)
 /* NEW version */
 void grUpdateCarlight(tCarElt *car,class cGrPerspCamera *curCam, int disp)
 {
+	if (!car || !theCarslight || car->index < 0 ||
+		car->index >= grCarLightCount)
+		return;
+
 	int i = 0;
 	ssgVtxTableCarlight	*clight;
 
