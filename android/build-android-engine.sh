@@ -71,9 +71,8 @@ cmake -S "${ROOT}/android" -B "${BUILD_DIR}" -G Ninja \
     -DVCPKG_OVERLAY_TRIPLETS="${ROOT}/android/vcpkg-triplets" \
     -DVCPKG_OVERLAY_PORTS="${ROOT}/android/vcpkg-overlay-ports" \
     -DVCPKG_INSTALLED_DIR="${ROOT}/vcpkg_installed" \
-    -DVCPKG_MANIFEST_MODE=ON \
-    -DVCPKG_MANIFEST_DIR="${ROOT}" \
-    -DVCPKG_MANIFEST_INSTALL=OFF \
+    -DVCPKG_MANIFEST_MODE=OFF \
+    -DCMAKE_MAKE_PROGRAM="$(command -v ninja)" \
     -DFETCHCONTENT_SOURCE_DIR_GL4ES="${GL4ES_DIR}" \
     -DANDROID_ABI=arm64-v8a \
     -DANDROID_PLATFORM=android-28 \
