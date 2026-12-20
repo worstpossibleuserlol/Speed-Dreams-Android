@@ -1199,11 +1199,14 @@ void SimWheelUpdateTire(tCar *car, int index)
 		isPunctured = false;
 	}
 
+    // Keep the tread model synchronized with tyre wear. Water drainage and
+    // aquaplaning use this value during the next wheel-physics update.
+    wheel->treadDepth = sdweather::treadDepthFromWear(wheel->currentWear);
     car->carElt->_tyreCondition(index) = wheel->currentGripFactor;
     car->carElt->_tyreT_in(index) = wheel->Ttire;
     car->carElt->_tyreT_mid(index) = wheel->Ttire;
     car->carElt->_tyreT_out(index) = wheel->Ttire;
-    car->carElt->_tyreTreadDepth(index) =  1.0 - wheel->currentWear;
+    car->carElt->_tyreTreadDepth(index) = wheel->treadDepth;
     car->carElt->_tyreCurrentPressure(index) = wheel->currentPressure;
     car->carElt->_tyreCompound(index) = wheel->tireSet;
     GfLogDebug("SimuV4 wheel tyre updated Grip = %.2f - Temperature = %.3f - Graining = %.5f - Wear = %.5f - Optimal = %3.2f\n",

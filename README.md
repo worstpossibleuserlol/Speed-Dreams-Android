@@ -9,6 +9,7 @@ An original, demanding Android racing-game project built around the open-source 
 - [37-branch development index](https://github.com/worstpossibleuserlol/Speed-Dreams-Android/blob/project/branch-index/docs/BRANCH_INDEX.md)
 - [200-item CC0 material catalogue](android/texture-materials.txt)
 - [Photorealism and physics integration roadmap](docs/PHOTOREALISM_ROADMAP.md)
+- [1,000-item photorealism expansion specification](docs/PHOTOREALISM_EXPANSION_1000.md)
 - [Imported heavy assets and checkout instructions](https://github.com/worstpossibleuserlol/Speed-Dreams-Android/blob/main/docs/ASSET_IMPORTS.md)
 
 ## Visual direction

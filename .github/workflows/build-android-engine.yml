@@ -6,6 +6,7 @@ on:
       - android/full-engine-arm64
       - android/apk-readiness
       - android/native-library-loader
+      - graphics/photorealism-expansion-2000
     paths:
       - .github/workflows/build-android-engine.yml
       - android/**
@@ -83,6 +84,7 @@ jobs:
       - name: Test content installer and wet-surface model
         run: |
           python3 -m py_compile tools/install_speed_dreams_content.py
+          python3 tools/validate_photorealism_expansion.py docs/PHOTOREALISM_EXPANSION_1000.md
           python3 -m unittest discover -s android/tests -p 'test_official_content_installer.py' -v
           g++ -std=c++11 -Wall -Wextra -Werror \
             android/tests/weather_surface_test.cpp \

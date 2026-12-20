@@ -19,6 +19,15 @@ or asset count as proof that a feature works in-game.
 - A standalone C++ unit test covers dry conditions, rain accumulation,
   drying, tread-dependent aquaplaning and value bounds.
 
+
+### Wet-physics robustness follow-up
+- Tyre tread depth is now recalculated from live wear and feeds the water-film
+  drainage / aquaplaning model on the next physics update.
+- Weather helpers clamp non-finite values, implausible speed inputs and large
+  frame deltas before they can propagate invalid values through tyre grip.
+- Regression coverage includes NaN / infinity, negative time steps, bounded
+  time steps and tread-depth changes from new to fully worn tyres.
+
 ### Cockpit rain effects
 - First-person views receive a restrained screen-space windshield droplet
   layer while the track is wet.
@@ -117,3 +126,12 @@ A feature is complete only when:
 A successful APK compile does not prove photorealistic rendering or device
 compatibility. The new weather code must pass CI and then be validated in an
 in-game wet session on Android hardware.
+## Follow-on 1,000-item expansion
+
+The companion [1,000-item expansion specification](PHOTOREALISM_EXPANSION_1000.md)
+contains exactly 1,000 individually numbered implementation targets across
+materials, vehicles, weather, physics, tracks, UI, Android stability and QA.
+These are planned work items, not a claim that 1,000 additional runtime
+features have already shipped. The repository validator checks numbering,
+uniqueness and completeness; individual items only become implemented when
+their code, assets, tests and in-game evidence pass the acceptance rules above.
