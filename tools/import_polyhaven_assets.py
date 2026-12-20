@@ -310,7 +310,8 @@ def download_one(meta: dict, target: Path, timeout: int = 180) -> dict:
 
 
 def build_manifest(selection_path: Path, output_dir: Path | None = None,
-                   download: bool = False) -> dict:
+                   download: bool = False,
+                   max_total_bytes: int = int(9.5 * 1024 * 1024 * 1024)) -> dict:
     try:
         selection = json.loads(selection_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
@@ -329,6 +330,12 @@ def build_manifest(selection_path: Path, output_dir: Path | None = None,
         info = read_json_url(f"{API_BASE}/info/{asset_id}", API_HOST)
         files = read_json_url(f"{API_BASE}/files/{asset_id}", API_HOST)
         asset = resolve_asset(entry, info, files)
+        asset_bytes = sum(item["size_bytes"] for item in asset["channels"].values())
+        if total_bytes + asset_bytes > max_total_bytes:
+            raise AssetImportError(
+                f"selected source pack would exceed the {max_total_bytes:,}-byte safety limit"
+            )
+        asset["source_bytes"] = asset_bytes
         if download:
             if output_dir is None:
                 raise AssetImportError("download mode requires an output directory")
@@ -371,10 +378,16 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--output-dir", type=Path, default=Path("build/polyhaven-highres"))
     parser.add_argument("--download", action="store_true")
+    parser.add_argument("--max-total-gb", type=float, default=9.5)
     parser.add_argument("--manifest-output", type=Path, default=None)
     args = parser.parse_args(argv)
+    if args.max_total_gb <= 0 or args.max_total_gb > 9.5:
+        parser.error("--max-total-gb must be > 0 and no greater than 9.5")
     try:
-        manifest = build_manifest(args.selection, args.output_dir, args.download)
+        manifest = build_manifest(
+            args.selection, args.output_dir, args.download,
+            int(args.max_total_gb * 1024 * 1024 * 1024)
+        )
         destination = args.manifest_output or (
             args.output_dir / "polyhaven-highres-manifest.json"
             if args.download else Path("build/polyhaven-highres-manifest.json")
