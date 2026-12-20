@@ -149,8 +149,10 @@ in their CC0 source submodules; they are not yet consumed by a PBR shader.
    against the actual Speed Dreams track-data inventory.
 3. Visual texture selection does not change physics, grip coefficients or
    surface friction.
-4. The separate `speed-dreams-data` repository contains the original car,
-   track, sky and scene assets; it is not included in this branch yet.
+4. The pinned base-data submodule is now built and installed. Its default
+   Downloads configuration points to the official Speed Dreams asset feed,
+   which currently lists 74 tracks and 92 cars (about 3.2 GiB). Those optional
+   packages are fetched in-game when selected, not committed as binaries here.
 5. No APK, native library build or in-game visual test has been produced.
 
 ## Source pins
