@@ -321,6 +321,7 @@ def build_manifest(selection_path: Path, output_dir: Path | None = None,
 
     results = []
     total_bytes = 0
+    estimated_total_bytes = 0
     for entry in selection["asset_selection"]:
         if not isinstance(entry, dict):
             raise AssetImportError("asset selection entry must be an object")
@@ -331,7 +332,8 @@ def build_manifest(selection_path: Path, output_dir: Path | None = None,
         files = read_json_url(f"{API_BASE}/files/{asset_id}", API_HOST)
         asset = resolve_asset(entry, info, files)
         asset_bytes = sum(item["size_bytes"] for item in asset["channels"].values())
-        if total_bytes + asset_bytes > max_total_bytes:
+        estimated_total_bytes += asset_bytes
+        if estimated_total_bytes > max_total_bytes:
             raise AssetImportError(
                 f"selected source pack would exceed the {max_total_bytes:,}-byte safety limit"
             )
@@ -365,6 +367,7 @@ def build_manifest(selection_path: Path, output_dir: Path | None = None,
         "powered_by_credit": "Powered by Poly Haven",
         "generated_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "assets": results,
+        "estimated_source_bytes": estimated_total_bytes,
         "downloaded_bytes": total_bytes,
     }
 
