@@ -295,7 +295,7 @@ public final class BootstrapActivity extends Activity {
 
     private void launchGame() {
         runOnUiThread(() -> {
-            Intent intent = new Intent(this, SpeedDreamsActivity.class);
+            Intent intent = new Intent(this, ConsoleHomeActivity.class);
             startActivity(intent);
             finish();
         });

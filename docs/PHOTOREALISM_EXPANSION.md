@@ -378,3 +378,13 @@ their code, assets, tests and in-game evidence pass the acceptance rules above.
   and the backup is removed only after the new directory is in place.
 - If activation fails, the previous directory is restored; an interrupted
   backup/activation is recovered at the start of the next installation run.
+
+
+### Console-style Android home screen
+- Replaced the installer's automatic jump into the simulator with an original
+  motorsport-festival home screen that has a hero scene, clear play entry point,
+  content readiness indicators and a compact feature board.
+- Added keyboard/gamepad-friendly focus navigation, controller detection,
+  soft entrance motion, restrained focus feedback and optional UI haptics.
+- Options are limited to real interface preferences (UI motion and haptic
+  feedback); simulation graphics and driving settings remain in the game.

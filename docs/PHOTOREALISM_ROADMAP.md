@@ -287,3 +287,14 @@ Game-data activation now preserves the previous install in a sibling backup
 directory until the fully CRC-checked and folder-validated staging directory
 has been renamed into place. Failed activation attempts restore the previous
 directory, and interrupted transactions are recovered on the next run.
+
+
+### Console-style Android entry experience
+The verified installer now hands off to a dedicated landscape home screen
+before launching SDL. Its original motorsport-festival layout has a large
+hero panel, a single working start-game action, live content readiness
+indicators, and compact feature cards for the integrated weather and surface
+systems. D-pad/keyboard navigation, detected-controller status, restrained
+focus feedback, reduced-motion preference and optional interface haptics are
+included. Unsupported garage/career/store controls are not presented as
+working buttons; the full game remains the source of simulation menus.
