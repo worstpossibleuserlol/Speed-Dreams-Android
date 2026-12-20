@@ -11,8 +11,8 @@ DATA_DEST="${ASSET_ROOT}/speed-dreams-data"
 
 rm -rf "${DATA_DEST}"
 mkdir -p "${DATA_DEST}"
-[[ -d "${DATA_DEST}/data/textures" ]] || { echo "Expected data/textures tree was not staged." >&2; exit 3; }
 cp -a "${DATA_SOURCE}/data" "${DATA_DEST}/"
+[[ -d "${DATA_DEST}/data/textures" ]] || { echo "Expected data/textures tree was not staged." >&2; exit 3; }
 
 python3 "${ROOT}/android/download-materials.py" \
     --manifest "${ROOT}/android/texture-materials.txt" \
