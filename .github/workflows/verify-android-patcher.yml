@@ -69,7 +69,7 @@ jobs:
         run: git submodule update --init third_party/gl4es
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
 
       - name: Install Android NDK
         run: |
