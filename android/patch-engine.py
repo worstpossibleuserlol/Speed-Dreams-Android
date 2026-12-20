@@ -716,6 +716,19 @@ bool grssgLoaderOptions::textureMapping() const"""
         "#include <vector>\n"
         "#endif\n",
     )
+    # SDLActivity resolves the exported SDL_main symbol by its C name.
+    # The per-target main=SDL_main compile definition renames main below;
+    # declare C linkage and default visibility before the definition.
+    text = replace_exact(
+        path,
+        text,
+        "int\\nmain(int argc, char *argv[])\\n{",
+        "#if defined(__ANDROID__)\\n"
+        "extern \\"C\\" __attribute__((visibility(\\"default\\"))) int main(int argc, char *argv[])\\n"
+        "#else\\n"
+        "int\\nmain(int argc, char *argv[])\\n"
+        "#endif\\n{",
+    )
     text = replace_exact(
         path,
         text,
