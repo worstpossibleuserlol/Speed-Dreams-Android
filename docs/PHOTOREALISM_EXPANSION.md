@@ -235,3 +235,12 @@ their code, assets, tests and in-game evidence pass the acceptance rules above.
   the car's public telemetry structure.
 - The advanced tyre/brake panel displays four per-wheel brake temperature
   bars, shifting from cool blue toward hot orange with the normalized heat.
+
+
+### Recoverable Android expansion installer
+- The first-run screen now reports determinate extraction progress using the
+  actual uncompressed bytes copied from the verified ZIP64 expansion.
+- Missing expansion archives reveal the exact Android OBB folder and a
+  one-tap copy-path action; installation errors reveal a retry action.
+- File path, size, duplicate-entry and CRC checks remain in place, and data
+  is still activated only after the complete staging extraction succeeds.

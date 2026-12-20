@@ -1,14 +1,19 @@
 package org.speed_dreams.android;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.Gravity;
-import android.graphics.Typeface;
-import android.content.res.ColorStateList;
+import android.view.View;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -16,14 +21,19 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Enumeration;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/** First-run installer: extracts packaged game data off the UI thread. Native libraries are installed by Android. */
+/** First-run installer with verified background extraction and recoverable errors. */
 public final class BootstrapActivity extends Activity {
     private TextView status;
+    private TextView details;
+    private ProgressBar progress;
+    private Button retryButton;
+    private Button copyPathButton;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -31,7 +41,7 @@ public final class BootstrapActivity extends Activity {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setGravity(Gravity.CENTER);
-        int spacing = (int) (getResources().getDisplayMetrics().density * 24.0f);
+        int spacing = dp(24);
         layout.setPadding(spacing, spacing, spacing, spacing);
         layout.setBackgroundColor(0xff080b10);
 
@@ -51,33 +61,97 @@ public final class BootstrapActivity extends Activity {
         LinearLayout.LayoutParams editionParams = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.WRAP_CONTENT);
-        editionParams.topMargin = (int) (spacing * 0.45f);
+        editionParams.topMargin = dp(10);
         layout.addView(edition, editionParams);
 
-        status = new TextView(this);
-        status.setTextColor(0xffd6dde7);
-        status.setTextSize(14);
-        status.setLetterSpacing(0.02f);
-        status.setText("Preparing game data…");
-        LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT);
-        statusParams.topMargin = spacing * 2;
-        layout.addView(status, statusParams);
+        View divider = new View(this);
+        divider.setBackgroundColor(0xff263140);
+        LinearLayout.LayoutParams dividerParams = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
+        dividerParams.topMargin = spacing;
+        dividerParams.bottomMargin = spacing;
+        layout.addView(divider, dividerParams);
 
-        ProgressBar progress = new ProgressBar(this, null,
+        status = new TextView(this);
+        status.setTextColor(0xfff5f7fa);
+        status.setTextSize(15);
+        status.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        status.setGravity(Gravity.CENTER);
+        status.setText("Preparing game data…");
+        layout.addView(status);
+
+        details = new TextView(this);
+        details.setTextColor(0xff9aa8ba);
+        details.setTextSize(12);
+        details.setGravity(Gravity.CENTER);
+        details.setText("Verifying the expansion archive before installation.");
+        LinearLayout.LayoutParams detailsParams = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT);
+        detailsParams.topMargin = dp(10);
+        layout.addView(details, detailsParams);
+
+        progress = new ProgressBar(this, null,
             android.R.attr.progressBarStyleHorizontal);
-        progress.setIndeterminate(true);
+        progress.setIndeterminate(false);
+        progress.setMax(1000);
+        progress.setProgress(0);
         progress.setProgressTintList(ColorStateList.valueOf(0xffff6847));
         progress.setProgressBackgroundTintList(ColorStateList.valueOf(0xff263140));
         LinearLayout.LayoutParams progressParams = new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            (int) (getResources().getDisplayMetrics().density * 4.0f));
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(5));
         progressParams.topMargin = spacing;
+        progressParams.bottomMargin = dp(8);
         layout.addView(progress, progressParams);
-        setContentView(layout);
 
-        new Thread(() -> installRuntime()).start();
+        retryButton = createActionButton("RETRY INSTALL", 0xffd84f35);
+        retryButton.setVisibility(View.GONE);
+        retryButton.setOnClickListener(view -> startInstall());
+        layout.addView(retryButton, actionParams());
+
+        copyPathButton = createActionButton("COPY OBB FOLDER", 0xff263140);
+        copyPathButton.setVisibility(View.GONE);
+        copyPathButton.setOnClickListener(view -> copyObbPath());
+        LinearLayout.LayoutParams copyParams = actionParams();
+        copyParams.topMargin = dp(8);
+        layout.addView(copyPathButton, copyParams);
+
+        setContentView(layout);
+        startInstall();
+    }
+
+    private int dp(float value) {
+        return (int)(getResources().getDisplayMetrics().density * value + 0.5f);
+    }
+
+    private Button createActionButton(String label, int backgroundColor) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setTextSize(12);
+        button.setLetterSpacing(0.06f);
+        button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        button.setAllCaps(false);
+        button.setTextColor(0xfff5f7fa);
+        button.setBackgroundTintList(ColorStateList.valueOf(backgroundColor));
+        return button;
+    }
+
+    private LinearLayout.LayoutParams actionParams() {
+        return new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT);
+    }
+
+    private void startInstall() {
+        retryButton.setEnabled(false);
+        retryButton.setVisibility(View.GONE);
+        copyPathButton.setVisibility(View.GONE);
+        progress.setVisibility(View.VISIBLE);
+        progress.setProgress(0);
+        status.setText("Preparing game data…");
+        details.setText("Verifying the expansion archive before installation.");
+        Thread worker = new Thread(this::installRuntime, "speed-dreams-installer");
+        worker.start();
     }
 
     private void installRuntime() {
@@ -92,13 +166,25 @@ public final class BootstrapActivity extends Activity {
         try {
             File expansion = new File(getObbDir(), "main.1.org.speed_dreams.android.obb");
             if (!expansion.isFile()) {
-                runOnUiThread(() -> status.setText(
-                    "Game data is missing. Copy main.1.org.speed_dreams.android.obb to " +
-                    getObbDir().getAbsolutePath() + " and reopen the game."));
+                runOnUiThread(() -> {
+                    status.setText("Game data package not found");
+                    details.setText("Copy main.1.org.speed_dreams.android.obb into:\n" +
+                        getObbDir().getAbsolutePath() +
+                        "\nThen tap RETRY INSTALL.");
+                    progress.setVisibility(View.GONE);
+                    copyPathButton.setVisibility(View.VISIBLE);
+                    retryButton.setVisibility(View.VISIBLE);
+                    retryButton.setEnabled(true);
+                });
                 return;
             }
-            runOnUiThread(() -> status.setText("Installing verified expansion data…"));
+
+            runOnUiThread(() -> {
+                status.setText("Installing verified game data");
+                details.setText("Checking every file while extracting into private storage.");
+            });
             extractExpansion(expansion, data);
+
             File settings = new File(root, "settings");
             if (!settings.exists() && !settings.mkdirs()) {
                 throw new IOException("Cannot create settings directory.");
@@ -106,10 +192,59 @@ public final class BootstrapActivity extends Activity {
             if (!marker.createNewFile() && !marker.isFile()) {
                 throw new IOException("Could not write installation marker.");
             }
+            runOnUiThread(() -> {
+                progress.setProgress(1000);
+                status.setText("Installation complete");
+                details.setText("Starting Speed Dreams…");
+            });
             launchGame();
         } catch (IOException error) {
-            runOnUiThread(() -> status.setText("Installation failed: " + error.getMessage()));
+            runOnUiThread(() -> {
+                status.setText("Installation failed");
+                details.setText(error.getMessage() == null
+                    ? "The expansion archive could not be installed."
+                    : error.getMessage());
+                progress.setVisibility(View.GONE);
+                retryButton.setVisibility(View.VISIBLE);
+                retryButton.setEnabled(true);
+            });
         }
+    }
+
+    private void copyObbPath() {
+        ClipboardManager clipboard =
+            (ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+        if (clipboard == null) {
+            Toast.makeText(this, "Clipboard is unavailable.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String path = getObbDir().getAbsolutePath();
+        clipboard.setPrimaryClip(ClipData.newPlainText("Speed Dreams OBB folder", path));
+        Toast.makeText(this, "OBB folder path copied.", Toast.LENGTH_SHORT).show();
+    }
+
+    private String formatBytes(long bytes) {
+        final double kib = 1024.0;
+        final double mib = kib * 1024.0;
+        final double gib = mib * 1024.0;
+        if (bytes >= gib)
+            return String.format(Locale.US, "%.2f GiB", bytes / gib);
+        if (bytes >= mib)
+            return String.format(Locale.US, "%.1f MiB", bytes / mib);
+        if (bytes >= kib)
+            return String.format(Locale.US, "%.0f KiB", bytes / kib);
+        return bytes + " B";
+    }
+
+    private void updateInstallProgress(long completed, long expected) {
+        final int value = expected <= 0 ? 1000
+            : (int)Math.min(1000L, (completed * 1000L) / expected);
+        final String message = formatBytes(completed) + " / " + formatBytes(expected);
+        runOnUiThread(() -> {
+            progress.setProgress(value);
+            status.setText("Installing verified game data");
+            details.setText(message + " extracted and checksum-verified");
+        });
     }
 
     private void launchGame() {
@@ -125,12 +260,31 @@ public final class BootstrapActivity extends Activity {
         deleteTree(staging);
         if (!staging.mkdirs()) throw new IOException("Cannot create staging directory.");
         String root = staging.getCanonicalPath() + File.separator;
-        long totalBytes = 0;
+        long expectedTotalBytes = 0;
         int entries = 0;
         try (ZipFile zip = new ZipFile(archive)) {
+            // Pre-scan sizes so the progress bar is based on actual payload bytes.
+            Enumeration<? extends ZipEntry> scan = zip.entries();
+            int scannedEntries = 0;
+            while (scan.hasMoreElements()) {
+                ZipEntry entry = scan.nextElement();
+                if (++scannedEntries > 100000)
+                    throw new IOException("Expansion has too many entries.");
+                if (entry.isDirectory()) continue;
+                long declared = entry.getSize();
+                if (declared < 0 || declared > 2L * 1024 * 1024 * 1024)
+                    throw new IOException("Invalid expansion entry size: " + entry.getName());
+                expectedTotalBytes += declared;
+                if (expectedTotalBytes > 20L * 1024 * 1024 * 1024)
+                    throw new IOException("Expansion exceeds the 20 GiB safety limit.");
+            }
+
             Enumeration<? extends ZipEntry> items = zip.entries();
             Set<String> seenPaths = new HashSet<>();
             byte[] buffer = new byte[64 * 1024];
+            long totalBytes = 0;
+            long copiedBytes = 0;
+            long lastProgressBytes = 0;
             while (items.hasMoreElements()) {
                 ZipEntry entry = items.nextElement();
                 if (++entries > 100000) throw new IOException("Expansion has too many entries.");
@@ -169,11 +323,20 @@ public final class BootstrapActivity extends Activity {
                         if (written > declared) throw new IOException("Entry exceeds declared size.");
                         crc.update(buffer, 0, count);
                         output.write(buffer, 0, count);
+                        copiedBytes += count;
+                        if (copiedBytes - lastProgressBytes >= 1024 * 1024) {
+                            updateInstallProgress(copiedBytes, expectedTotalBytes);
+                            lastProgressBytes = copiedBytes;
+                        }
                     }
                     if (written != declared) throw new IOException("Truncated expansion entry: " + name);
                     if (crc.getValue() != entry.getCrc())
                         throw new IOException("Expansion checksum mismatch: " + name);
                     output.getFD().sync();
+                }
+                if (copiedBytes != lastProgressBytes) {
+                    updateInstallProgress(copiedBytes, expectedTotalBytes);
+                    lastProgressBytes = copiedBytes;
                 }
             }
         } catch (IOException error) {
@@ -193,5 +356,4 @@ public final class BootstrapActivity extends Activity {
         if (children != null) for (File child : children) deleteTree(child);
         file.delete();
     }
-
 }

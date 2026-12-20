@@ -6,7 +6,7 @@ Target a modern, high-detail open-road racing presentation inspired by the visua
 
 ## Content pinned in this branch
 
-- 200 selected CC0 material variants across nine groups: 23 asphalt, 18 painted metal, 30 tiles, 29 terrain, 20 stone, 20 concrete, 20 plastic, 20 fabric and 20 wood. The Android material downloader currently stages each selected 2K diffuse map with a SHA-256 manifest; normal, roughness, AO, metalness and displacement maps remain a later renderer/data integration step.
+- 200 selected CC0 material variants across nine groups: 23 asphalt, 18 painted metal, 30 tiles, 29 terrain, 20 stone, 20 concrete, 20 plastic, 20 fabric and 20 wood. The Android downloader resolves the pinned source revisions and stages each selected 2K diffuse map plus available normal, roughness, ambient-occlusion, metalness or packed ARM maps, with per-map SHA-256 checksums.
 - Additional CC0 libraries for stone, concrete, plastic, fabric, wood and outdoor / studio HDR environments.
 - One CC0 showcase sports-car GLB with editable source.
 - The separate Speed Dreams base-data repository.
@@ -159,3 +159,11 @@ The brake fade model now feeds the standard car telemetry field for all four
 wheels. The advanced diagnostic panel shows a per-wheel heat bar, making
 front/rear or left/right brake temperature differences visible alongside
 water film, tyre slip and tread/temperature indicators.
+
+
+### Recoverable Android installer UI
+The first-run installer now uses a determinate byte-progress bar, displays
+completed versus expected extracted data, provides a retry action after a
+failed install, and can copy the exact app-specific OBB folder path when the
+expansion file is missing. Extraction remains off the UI thread and retains
+the existing path, size, duplicate and CRC validation before data activation.
