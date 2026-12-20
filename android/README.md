@@ -50,11 +50,12 @@ table for track AC3D textures. Recognized source names are routed to a curated
 - mud → Poly Haven Muddy Tracks
 - gravel / rock / terrain → Poly Haven Rocky Gravel
 - dirt / sand / soil → Poly Haven Park Dirt
-- grass / ground → Poly Haven Mud Forest
+- ground → Poly Haven Mud Forest
 
-Unrecognized names keep their original textures. The mappings are heuristics
-based on texture filename tokens; they should be refined against the packaged
-track-data inventory before release.
+Unrecognized names keep their original textures. Markings, lines, arrows, logos,
+signs, decals, pit assets and tree/foliage/driver textures are explicitly left
+alone. The mappings are heuristics based on texture filename tokens; they should
+be refined against the packaged track-data inventory before release.
 
 CMake stages seven selected 2K material folders into
 `data/textures/sd-enhanced` and installs their JPG maps, including the
