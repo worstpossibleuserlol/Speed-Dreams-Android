@@ -57,11 +57,11 @@ jobs:
             --manifest-output build/polyhaven-highres-manifest.json
 
       - name: Install Zstandard
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.download }}
+        if: ${{ (github.event_name == 'push' && github.ref_name == 'graphics/photorealism-expansion-1000') || (github.event_name == 'workflow_dispatch' && inputs.download) }}
         run: sudo apt-get update && sudo apt-get install --yes zstd
 
       - name: Download and verify selected 8K/16K maps
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.download }}
+        if: ${{ (github.event_name == 'push' && github.ref_name == 'graphics/photorealism-expansion-1000') || (github.event_name == 'workflow_dispatch' && inputs.download) }}
         run: |
           python tools/import_polyhaven_assets.py \
             --selection assets/polyhaven/highres-selection.json \
@@ -79,7 +79,7 @@ jobs:
           du -h build/polyhaven-highres-source-pack.tar.zst
 
       - name: Upload optional high-resolution source pack
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.download }}
+        if: ${{ (github.event_name == 'push' && github.ref_name == 'graphics/photorealism-expansion-1000') || (github.event_name == 'workflow_dispatch' && inputs.download) }}
         uses: actions/upload-artifact@v4
         with:
           name: speed-dreams-polyhaven-8k-16k-source-pack
