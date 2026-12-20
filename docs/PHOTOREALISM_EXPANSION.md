@@ -332,3 +332,13 @@ their code, assets, tests and in-game evidence pass the acceptance rules above.
   allocations abort texture loading without passing invalid buffers onward.
 - PNG/JPEG anisotropic filtering is now applied only after mipmap upload
   succeeds.
+
+
+### Wet track surface shading
+- Track geometry now uses the live track-water level to apply a restrained
+  diffuse darkening to upward-facing surfaces. The response is strongest on
+  horizontal road/ground surfaces and fades out on vertical walls.
+- The effect runs through the existing fixed-function SSG vertex-colour path;
+  it does not claim screen-space reflections or PBR material rendering.
+- The texture uploader now restores the previous OpenGL unpack alignment
+  after successful mip upload and after a GPU proxy-size rejection.

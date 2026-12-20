@@ -357,6 +357,8 @@ bool grMakeMipMaps (GLubyte *image, int xsize, int ysize, int zsize, int mipmap)
     if (lev + 1 < 20)
         texels[lev + 1] = NULL;
 
+    GLint oldUnpackAlignment = 4;
+    glGetIntegerv(GL_UNPACK_ALIGNMENT, &oldUnpackAlignment);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glHint(GL_TEXTURE_COMPRESSION_HINT_ARB, GL_NICEST);
     int map_level = 0;
@@ -405,6 +407,7 @@ bool grMakeMipMaps (GLubyte *image, int xsize, int ysize, int zsize, int mipmap)
         {
             grFreeMipLevels(texels);
             ulSetError(UL_WARNING, "SSG: GPU rejected texture at minimum supported size.");
+            glPixelStorei(GL_UNPACK_ALIGNMENT, oldUnpackAlignment);
             return false;
         }
 
@@ -434,6 +437,7 @@ bool grMakeMipMaps (GLubyte *image, int xsize, int ysize, int zsize, int mipmap)
         texels[i] = NULL;
     }
 
+    glPixelStorei(GL_UNPACK_ALIGNMENT, oldUnpackAlignment);
     return true;
 }
 

@@ -24,6 +24,7 @@
 #include "grscene.h"	//grEnvState, grEnvShadowState, grEnvShadowStateOnCars
 #include "grcar.h"		//grCarInfo
 #include "grutil.h"
+#include "wet_track.h"
 
 #ifdef DMALLOC
 #include "dmalloc.h"
@@ -330,6 +331,8 @@ void cgrVtxTableTrackPart::draw ()
 void cgrVtxTableTrackPart::draw_geometry ()
 {
 	TRACE_GL("cgrVtxTableTrackPart::draw_geometry: start");
+	const double trackWetness = grTrack
+		? sdwettrack::waterFraction(grTrack->local.water) : 0.0;
 
 	if (_mTexStates[0]) {
 		_mTexStates[0]->apply(GL_TEXTURE1_ARB);
@@ -368,6 +371,24 @@ void cgrVtxTableTrackPart::draw_geometry ()
 	for (int i = 0; i < num_vertices; i++) {
 		if (num_normals > 1) {
 			glNormal3fv(nm[i]);
+		}
+
+		// Wet track surfaces become modestly darker where the mesh normal
+		// faces upward. This is a fixed-function diffuse tint, not a fake
+		// claim of screen-space reflection or a PBR shader.
+		if (trackWetness > 0.0 && num_normals > 0) {
+			const double normalZ = num_normals > 1 ? nm[i][2] : nm[0][2];
+			const float wetFactor = (float)sdwettrack::diffuseMultiplier(
+				trackWetness, normalZ);
+			if (num_colours > 1) {
+				glColor4f(cl[i][0] * wetFactor, cl[i][1] * wetFactor,
+					cl[i][2] * wetFactor, cl[i][3]);
+			} else if (num_colours == 1) {
+				glColor4f(cl[0][0] * wetFactor, cl[0][1] * wetFactor,
+					cl[0][2] * wetFactor, cl[0][3]);
+			} else {
+				glColor4f(wetFactor, wetFactor, wetFactor, 1.0f);
+			}
 		}
 
 		if (numTexCoords > 1){

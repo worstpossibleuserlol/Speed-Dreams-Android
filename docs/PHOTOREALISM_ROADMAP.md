@@ -246,3 +246,16 @@ overflow-safe dimension and channel calculations. SGI allocation failures
 are rejected before conversion, and PNG/JPEG anisotropic filtering is applied
 only after a successful mipmap upload. Very high-resolution source maps remain
 asset-tier material and are not all decoded into runtime memory at once.
+
+
+### Live wet-track diffuse response
+The fixed-function track draw path now reads the current discrete track-water
+level and slightly darkens upward-facing road and ground polygons. Vertical
+trackside geometry receives little or no change. This creates a visible wet
+surface cue while keeping the distinction clear: real reflections and
+multi-channel PBR materials remain separate renderer milestones.
+
+### Texture upload state restoration
+The mipmap uploader saves and restores the caller's OpenGL unpack alignment
+on both success and proxy-size failure paths, preventing texture upload from
+leaking altered pixel-store state into later renderer work.
