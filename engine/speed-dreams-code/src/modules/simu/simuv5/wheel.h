@@ -67,6 +67,7 @@ typedef struct
     tdble  	mu;
     tdble   muC[6];     /* mu for compounds */
 	tdble  	muWet;		/* mu in wet weather */
+    tdble   surfaceWater; /* accumulated water film at the tyre contact patch [0..1] */
 	tdble   muWetC[6];  /* wet weather mu for compounds */
     tdble  	I;       	/* I = inertial moment of the wheel */
     tdble  	curI;       /* Current inertia for the wheel (including transmission) */
