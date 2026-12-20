@@ -172,7 +172,7 @@ def download_map(
     data = source_file.read_bytes()
     if len(data) > MAX_BYTES:
         raise ValueError(f"map exceeds {MAX_BYTES} bytes: {source_file}")
-    if len(data) < 1024 or not data.startswith(b"\\xff\\xd8\\xff"):
+    if len(data) < 1024 or not data.startswith(b"\xff\xd8\xff"):
         raise ValueError(f"source is not a valid JPEG map: {source_file}")
 
     digest = hashlib.sha256(data).hexdigest()
