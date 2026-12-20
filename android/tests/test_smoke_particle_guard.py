@@ -23,6 +23,14 @@ class SmokeParticleGuardTests(unittest.TestCase):
                         body.index("memset(timeSmoke"))
         self.assertIn("new (std::nothrow)", body)
 
+    def test_reinitialization_releases_existing_timer_resources(self):
+        body = self.body("grInitSmoke(const int index)", "/**")
+        ready = body.index("grSmokeCarCount == index && index > 0")
+        cleanup = body.index("grShutdownSmoke();", ready)
+        allocation = body.index("new (std::nothrow)", cleanup)
+        self.assertLess(ready, cleanup)
+        self.assertLess(cleanup, allocation)
+
     def test_per_car_indexes_are_checked_before_timer_access(self):
         body = self.body("grAddSmoke(tCarElt *car, const double t)", "/**")
         guard = body.index("car->index >= grSmokeCarCount")

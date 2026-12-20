@@ -92,7 +92,11 @@ public:
 void
 grInitSmoke(const int index)
 {
-    if (grSmokeCarCount > 0 && grSmokeCarCount != index)
+    if (grSmokeCarCount == index && index > 0 &&
+        timeSmoke && timeFire && smokeList)
+        return;
+
+    if (timeSmoke || timeFire || smokeList)
         grShutdownSmoke();
 
     if (index <= 0)
