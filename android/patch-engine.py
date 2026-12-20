@@ -27,6 +27,155 @@ def replace_exact(path: Path, text: str, old: str, new: str, expected: int = 1) 
     return text.replace(old, new)
 
 
+def load_texture_manifest(path: Path) -> dict[str, list[str]]:
+    """Load and validate the shared 100-material manifest."""
+    groups: dict[str, list[str]] = {
+        "asphalt": [],
+        "metal": [],
+        "tiles": [],
+        "terrain": [],
+    }
+    seen: set[str] = set()
+    for line_number, raw_line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        fields = [field.strip() for field in line.split("|")]
+        if len(fields) != 4:
+            raise RuntimeError(f"{path}:{line_number}: expected four pipe-separated fields")
+        category, vendor, material, map_path = fields
+        if category not in groups:
+            raise RuntimeError(f"{path}:{line_number}: unknown material category {category!r}")
+        parts = [vendor, material, *Path(map_path).parts]
+        if any(part in ("", ".", "..") for part in parts) or Path(map_path).is_absolute():
+            raise RuntimeError(f"{path}:{line_number}: unsafe material path")
+        relative_path = f"sd-enhanced/{vendor}/{material}/{map_path}"
+        if relative_path in seen:
+            raise RuntimeError(f"{path}:{line_number}: duplicate material path {relative_path}")
+        seen.add(relative_path)
+        groups[category].append(relative_path)
+
+    expected = {"asphalt": 23, "metal": 18, "tiles": 30, "terrain": 29}
+    actual = {category: len(paths) for category, paths in groups.items()}
+    if actual != expected:
+        raise RuntimeError(f"Texture manifest count mismatch: {actual}; expected {expected}")
+    return groups
+
+
+def render_map_texture_function(groups: dict[str, list[str]]) -> str:
+    """Render a deterministic filename-to-material selector for the SSG loader."""
+    arrays = (
+        ("asphalt", "asphaltTextures"),
+        ("metal", "metalTextures"),
+        ("tiles", "tileTextures"),
+        ("terrain", "terrainTextures"),
+    )
+    lines = [
+        "const char* grssgLoaderOptions::mapTexture(const char* pszSrcFileName) const",
+        "{",
+        "    if (!pszSrcFileName)",
+        "        return pszSrcFileName;",
+        "",
+        "    const std::map<std::string, std::string>::const_iterator iterTex =",
+        "        _mapTextures.find(pszSrcFileName);",
+        "    if (iterTex != _mapTextures.end())",
+        "        return iterTex->second.c_str();",
+        "    if (!_bEnhancedTrackMaterials)",
+        "        return pszSrcFileName;",
+        "",
+        "    std::string source(pszSrcFileName);",
+        "    for (std::string::size_type i = 0; i < source.size(); ++i)",
+        "        source[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(source[i])));",
+        "",
+        "    // Preserve artwork and vehicle-specific maps; only replace environment surfaces.",
+        "    if (source.find(\"mark\") != std::string::npos",
+        "        || source.find(\"line\") != std::string::npos",
+        "        || source.find(\"arrow\") != std::string::npos",
+        "        || source.find(\"logo\") != std::string::npos",
+        "        || source.find(\"sign\") != std::string::npos",
+        "        || source.find(\"number\") != std::string::npos",
+        "        || source.find(\"decal\") != std::string::npos",
+        "        || source.find(\"tree\") != std::string::npos",
+        "        || source.find(\"foliage\") != std::string::npos",
+        "        || source.find(\"driver\") != std::string::npos",
+        "        || source.find(\"vehicle\") != std::string::npos",
+        "        || source.find(\"wheel\") != std::string::npos",
+        "        || source.find(\"tire\") != std::string::npos",
+        "        || source.find(\"tyre\") != std::string::npos",
+        "        || source.find(\"glass\") != std::string::npos",
+        "        || source.find(\"window\") != std::string::npos",
+        "        || source.find(\"body\") != std::string::npos",
+        "        || source.find(\"sponsor\") != std::string::npos",
+        "        || source.find(\"plate\") != std::string::npos)",
+        "        return pszSrcFileName;",
+        "",
+    ]
+    for category, array_name in arrays:
+        lines.append(f"    static const char* {array_name}[] = {{")
+        for entry in groups[category]:
+            lines.append(f'        "{entry}",')
+        lines.extend(["    };", ""])
+    lines.extend([
+        "    const char** selectedTextures = 0;",
+        "    unsigned int selectedTextureCount = 0;",
+        "    if (source.find(\"asphalt\") != std::string::npos",
+        "        || source.find(\"tarmac\") != std::string::npos",
+        "        || source.find(\"road\") != std::string::npos)",
+        "    {",
+        "        selectedTextures = asphaltTextures;",
+        "        selectedTextureCount = sizeof(asphaltTextures) / sizeof(asphaltTextures[0]);",
+        "    }",
+        "    else if (source.find(\"metal\") != std::string::npos",
+        "        || source.find(\"steel\") != std::string::npos",
+        "        || source.find(\"barrier\") != std::string::npos",
+        "        || source.find(\"guardrail\") != std::string::npos",
+        "        || source.find(\"fence\") != std::string::npos",
+        "        || source.find(\"rail\") != std::string::npos)",
+        "    {",
+        "        selectedTextures = metalTextures;",
+        "        selectedTextureCount = sizeof(metalTextures) / sizeof(metalTextures[0]);",
+        "    }",
+        "    else if (source.find(\"tile\") != std::string::npos",
+        "        || source.find(\"concrete\") != std::string::npos",
+        "        || source.find(\"pavement\") != std::string::npos",
+        "        || source.find(\"sidewalk\") != std::string::npos",
+        "        || source.find(\"curb\") != std::string::npos",
+        "        || source.find(\"kerb\") != std::string::npos)",
+        "    {",
+        "        selectedTextures = tileTextures;",
+        "        selectedTextureCount = sizeof(tileTextures) / sizeof(tileTextures[0]);",
+        "    }",
+        "    else if (source.find(\"mud\") != std::string::npos",
+        "        || source.find(\"gravel\") != std::string::npos",
+        "        || source.find(\"rock\") != std::string::npos",
+        "        || source.find(\"terrain\") != std::string::npos",
+        "        || source.find(\"dirt\") != std::string::npos",
+        "        || source.find(\"sand\") != std::string::npos",
+        "        || source.find(\"soil\") != std::string::npos",
+        "        || source.find(\"pebble\") != std::string::npos",
+        "        || source.find(\"ground\") != std::string::npos)",
+        "    {",
+        "        selectedTextures = terrainTextures;",
+        "        selectedTextureCount = sizeof(terrainTextures) / sizeof(terrainTextures[0]);",
+        "    }",
+        "",
+        "    if (!selectedTextures || selectedTextureCount == 0)",
+        "        return pszSrcFileName;",
+        "",
+        "    // FNV-1a provides repeatable variation without changing source data or physics.",
+        "    unsigned int textureHash = 2166136261U;",
+        "    for (std::string::size_type i = 0; i < source.size(); ++i)",
+        "    {",
+        "        textureHash ^= static_cast<unsigned char>(source[i]);",
+        "        textureHash *= 16777619U;",
+        "    }",
+        "    return selectedTextures[textureHash % selectedTextureCount];",
+        "}",
+    ]);
+    return lines.join("\n");
+}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("engine_dir", type=Path)
@@ -43,6 +192,10 @@ def main() -> int:
             f"Wrong engine revision: {revision}\nExpected: {EXPECTED_REVISION}. "
             "No files were changed."
         )
+
+    material_groups = load_texture_manifest(
+        Path(__file__).resolve().with_name("texture-materials.txt")
+    )
 
     staged: dict[Path, str] = {}
 
@@ -250,72 +403,7 @@ bool grssgLoaderOptions::textureMapping() const"""
         _mapTextures.find(pszSrcFileName);
     return iterTex != _mapTextures.end() ? iterTex->second.c_str() : pszSrcFileName;
 }"""
-    new = """const char* grssgLoaderOptions::mapTexture(const char* pszSrcFileName) const
-{
-    if (!pszSrcFileName)
-        return pszSrcFileName;
-
-    const std::map<std::string, std::string>::const_iterator iterTex =
-        _mapTextures.find(pszSrcFileName);
-    if (iterTex != _mapTextures.end())
-        return iterTex->second.c_str();
-    if (!_bEnhancedTrackMaterials)
-        return pszSrcFileName;
-
-    std::string source(pszSrcFileName);
-    for (std::string::size_type i = 0; i < source.size(); ++i)
-        source[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(source[i])));
-
-    // Keep markings, signage, logos and vegetation-specific maps intact.
-    if (source.find("mark") != std::string::npos
-        || source.find("line") != std::string::npos
-        || source.find("arrow") != std::string::npos
-        || source.find("logo") != std::string::npos
-        || source.find("sign") != std::string::npos
-        || source.find("number") != std::string::npos
-        || source.find("decal") != std::string::npos
-        || source.find("pit") != std::string::npos
-        || source.find("tree") != std::string::npos
-        || source.find("foliage") != std::string::npos
-        || source.find("driver") != std::string::npos)
-        return pszSrcFileName;
-
-    const char* target = 0;
-    if (source.find("asphalt") != std::string::npos
-        || source.find("tarmac") != std::string::npos
-        || source.find("road") != std::string::npos)
-        target = "sd-enhanced/ambientcg-asphalt/Asphalt004/2K-JPG/Asphalt004_2K-JPG_Color.jpg";
-    else if (source.find("metal") != std::string::npos
-        || source.find("steel") != std::string::npos
-        || source.find("barrier") != std::string::npos
-        || source.find("guardrail") != std::string::npos
-        || source.find("fence") != std::string::npos)
-        target = "sd-enhanced/ambientcg-painted-metal/PaintedMetal003/2K-JPG/PaintedMetal003_2K-JPG_Color.jpg";
-    else if (source.find("tile") != std::string::npos
-        || source.find("concrete") != std::string::npos
-        || source.find("pavement") != std::string::npos
-        || source.find("sidewalk") != std::string::npos
-        || source.find("curb") != std::string::npos
-        || source.find("kerb") != std::string::npos)
-        target = "sd-enhanced/ambientcg-tiles/Tiles005/2K-JPG/Tiles005_2K-JPG_Color.jpg";
-    else if (source.find("mud") != std::string::npos)
-        target = "sd-enhanced/polyhaven-ground-terrain/muddy_tracks/2k/muddy_tracks_diff_2k.jpg";
-    else if (source.find("gravel") != std::string::npos
-        || source.find("rock") != std::string::npos
-        || source.find("terrain") != std::string::npos)
-        target = "sd-enhanced/polyhaven-ground-terrain/rocky_gravel/2k/rocky_gravel_diff_2k.jpg";
-    else if (source.find("dirt") != std::string::npos
-        || source.find("sand") != std::string::npos
-        || source.find("soil") != std::string::npos)
-        target = "sd-enhanced/polyhaven-ground-terrain/park_dirt/2k/park_dirt_diff_2k.jpg";
-    else if (source.find("ground") != std::string::npos)
-        target = "sd-enhanced/polyhaven-ground-terrain/mud_forest/2k/mud_forest_diff_2k.jpg";
-
-    if (!target)
-        return pszSrcFileName;
-    _autoMappedTexture = target;
-    return _autoMappedTexture.c_str();
-}"""
+    new = render_map_texture_function(material_groups)
     text = replace_exact(path, text, old, new)
     staged[path] = text
 
@@ -339,6 +427,7 @@ bool grssgLoaderOptions::textureMapping() const"""
 
     print("Applied Android GLES2 + GL4ES compatibility edits.")
     print("Engine revision:", revision)
+    print("Texture manifest: 100 deterministic 2K diffuse materials.")
     print("Changed files:", len(staged))
     return 0
 
