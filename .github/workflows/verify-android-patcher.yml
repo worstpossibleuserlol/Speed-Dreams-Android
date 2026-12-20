@@ -80,7 +80,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          harness="$RUNNER_TEMP/gl4es-android-harness"
+          harness="$GITHUB_WORKSPACE/.ci/gl4es-android-harness"
           mkdir -p "$harness"
           cat > "$harness/CMakeLists.txt" <<'CMAKE'
           cmake_minimum_required(VERSION 3.22.1)
