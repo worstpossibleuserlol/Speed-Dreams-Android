@@ -369,3 +369,12 @@ their code, assets, tests and in-game evidence pass the acceptance rules above.
 - Multi-texture coordinate/state accessors reject negative or out-of-range
   layer indexes, reject negative coordinate indexes, and fall back safely
   when a secondary coordinate array is absent.
+
+
+### Transactional game-data activation
+- The installer validates the extracted staging directory before replacing
+  the current game-data directory.
+- Existing data is renamed to a same-filesystem backup, staging is activated,
+  and the backup is removed only after the new directory is in place.
+- If activation fails, the previous directory is restored; an interrupted
+  backup/activation is recovered at the start of the next installation run.

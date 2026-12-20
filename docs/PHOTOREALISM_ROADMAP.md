@@ -280,3 +280,10 @@ The fixed-function SSG vertex table supports one base texture plus three
 secondary maps. Construction and cloning now clamp layer counts to that
 capacity, and its coordinate/state accessors validate both layer and
 coordinate indexes before reading or replacing fixed-size array entries.
+
+
+### Installer rollback protection
+Game-data activation now preserves the previous install in a sibling backup
+directory until the fully CRC-checked and folder-validated staging directory
+has been renamed into place. Failed activation attempts restore the previous
+directory, and interrupted transactions are recovered on the next run.

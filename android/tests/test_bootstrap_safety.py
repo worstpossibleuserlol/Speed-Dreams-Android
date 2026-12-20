@@ -27,6 +27,24 @@ class BootstrapSafetyTests(unittest.TestCase):
         self.assertLess(validation, marker)
         self.assertIn("marker.isFile() && hasCompleteGameData(data)", self.text)
 
+    def test_staged_data_is_validated_before_activation(self):
+        extract = self.text.index("private void extractExpansion")
+        validation = self.text.index("validateInstalledData(staging);", extract)
+        preserve = self.text.index("destination.renameTo(previous)", validation)
+        activate = self.text.index("staging.renameTo(destination)", preserve)
+        self.assertLess(validation, preserve)
+        self.assertLess(preserve, activate)
+
+    def test_existing_data_is_restored_if_staging_activation_fails(self):
+        extract = self.text.index("private void extractExpansion")
+        activate = self.text.index("if (!staging.renameTo(destination))", extract)
+        restore = self.text.index("previous.renameTo(destination)", activate)
+        failure = self.text.index("Activation failed; the previous game-data backup remains", restore)
+        self.assertLess(activate, restore)
+        self.assertLess(restore, failure)
+        self.assertIn("recoverPreviousInstall(destination);", self.text)
+        self.assertIn("if (!destination.exists() && previous.exists())", self.text)
+
     def test_storage_is_checked_before_first_extraction_entry(self):
         space = self.text.index("staging.getUsableSpace()")
         required = self.text.index("expectedTotalBytes + safetyMarginBytes", space)

@@ -245,6 +245,18 @@ public final class BootstrapActivity extends Activity {
         }
     }
 
+    private void recoverPreviousInstall(File destination) throws IOException {
+        File previous = new File(getFilesDir(), "speed-dreams-data.previous");
+        if (!destination.exists() && previous.exists()) {
+            if (!previous.renameTo(destination))
+                throw new IOException("Could not restore the previous game-data directory.");
+        } else if (destination.exists() && previous.exists()) {
+            // A destination plus backup means the last staged directory was
+            // already activated. Its stale backup is no longer required.
+            deleteTree(previous);
+        }
+    }
+
     private void copyObbPath() {
         ClipboardManager clipboard =
             (ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
@@ -290,6 +302,8 @@ public final class BootstrapActivity extends Activity {
     }
 
     private void extractExpansion(File archive, File destination) throws IOException {
+        recoverPreviousInstall(destination);
+        File previous = new File(getFilesDir(), "speed-dreams-data.previous");
         File staging = new File(getFilesDir(), "speed-dreams-data.installing");
         deleteTree(staging);
         if (!staging.mkdirs()) throw new IOException("Cannot create staging directory.");
@@ -387,11 +401,31 @@ public final class BootstrapActivity extends Activity {
             deleteTree(staging);
             throw error;
         }
-        deleteTree(destination);
-        if (!staging.renameTo(destination)) {
+        // Validate the staged layout before replacing the current install.
+        try {
+            validateInstalledData(staging);
+        } catch (IOException error) {
             deleteTree(staging);
-            throw new IOException("Could not activate installed game data.");
+            throw error;
         }
+
+        final boolean hadPrevious = destination.exists();
+        if (hadPrevious && !destination.renameTo(previous)) {
+            deleteTree(staging);
+            throw new IOException("Could not preserve the existing game-data directory.");
+        }
+
+        if (!staging.renameTo(destination)) {
+            if (hadPrevious && !previous.renameTo(destination)) {
+                throw new IOException("Activation failed; the previous game-data backup remains at " +
+                    previous.getAbsolutePath());
+            }
+            deleteTree(staging);
+            throw new IOException("Could not activate installed game data; previous data was restored.");
+        }
+
+        if (hadPrevious)
+            deleteTree(previous);
     }
 
     private void deleteTree(File file) {
