@@ -516,6 +516,45 @@ def main() -> int:
     )
     staged[path] = text
 
+    # Android's SDLActivity loads libmain.so and resolves the C SDL_main symbol.
+    path = engine / "cmake/macros.cmake"
+    text = path.read_text(encoding="utf-8")
+    text = replace_exact(
+        path,
+        text,
+        "  # Standard ADD_EXECUTABLE command.\\n"
+        "  ADD_EXECUTABLE(${TARGET_NAME} ${ARGN})\\n\\n"
+        "  # Change target location (for running in build-tree without installing).\\n"
+        "  SET(_TGT_DIR \"${CMAKE_BINARY_DIR}/${SD_BINDIR}\")",
+        "  # Android loads the game through SDLActivity from libmain.so.\\n"
+        "  IF(ANDROID)\\n"
+        "    ADD_LIBRARY(${TARGET_NAME} SHARED ${ARGN})\\n"
+        "    SET_TARGET_PROPERTIES(${TARGET_NAME} PROPERTIES OUTPUT_NAME main)\\n"
+        "  ELSE()\\n"
+        "    ADD_EXECUTABLE(${TARGET_NAME} ${ARGN})\\n"
+        "  ENDIF()\\n\\n"
+        "  # Change target location (for running in build-tree without installing).\\n"
+        "  SET(_TGT_DIR \"${CMAKE_BINARY_DIR}/${SD_BINDIR}\")\\n"
+        "  IF(ANDROID)\\n"
+        "    SET_TARGET_PROPERTIES(${TARGET_NAME} PROPERTIES LIBRARY_OUTPUT_DIRECTORY \"${_TGT_DIR}\")\\n"
+        "  ENDIF()",
+    )
+    staged[path] = text
+
+    path = engine / "src/main/main.cpp"
+    text = path.read_text(encoding="utf-8")
+    text = replace_exact(
+        path,
+        text,
+        "int\\nmain(int argc, char *argv[])",
+        "#if defined(__ANDROID__)\\n"
+        'extern "C" int SDL_main(int argc, char *argv[])\\n'
+        "#else\\n"
+        "int\\nmain(int argc, char *argv[])\\n"
+        "#endif",
+    )
+    staged[path] = text
+
     # Integrate selected CC0 2K material colour maps into the live SSG track loader.
     path = engine / "src/modules/graphic/ssggraph/grloadac.h"
     text = path.read_text(encoding="utf-8")
