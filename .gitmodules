@@ -1,0 +1,7 @@
+[submodule "assets/vendor/polyhaven-hdri-pure-skies"]
+	path = assets/vendor/polyhaven-hdri-pure-skies
+	url = https://github.com/zuujis-cc0/polyhaven-hdris-pure-skies.git
+
+[submodule "assets/vendor/polyhaven-hdri-studio"]
+	path = assets/vendor/polyhaven-hdri-studio
+	url = https://github.com/zuujis-cc0/polyhaven-hdris-studio.git
