@@ -48,13 +48,24 @@ jobs:
           python -m py_compile android/patch-engine.py
           python android/patch-engine.py engine/speed-dreams-code
 
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Install pinned Android NDK
+      - name: Install Android build platform and pinned NDK
         run: |
-          sdkmanager --install "ndk;27.2.12479018"
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "cmake;3.22.1" "ndk;27.2.12479018"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
 
       - name: Install host build tools
         run: |
@@ -98,10 +109,39 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          binary="$(find build/android-engine-arm64 -type f -name 'speed-dreams-2' -print -quit)"
-          test -n "$binary"
-          for module in ssggraph.so snddefault.so simuv5.so legacymenu.so; do
+          main_library="$(find build/android-engine-arm64 -type f -name 'libmain.so' -print -quit)"
+          test -n "$main_library"
+          for module in libGL.so ssggraph.so snddefault.so simuv5.so legacymenu.so; do
             find build/android-engine-arm64 -type f -name "$module" -print -quit | grep -q .
           done
-          echo "Engine executable: $binary"
-          echo "Verified Android ARM64 graphics, sound, simulation and legacy UI modules."
+          echo "SDL Android entry library: $main_library"
+          echo "Verified ARM64 GL4ES, graphics, sound, simulation and legacy UI modules."
+
+      - name: Stage native libraries for the Android application
+        run: android/prepare-apk-libs.sh
+
+      - name: Build Android shell APK
+        run: gradle -p android :app:assembleDebug --no-daemon
+
+      - name: Inspect Android APK contents
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="$(find android/app/build/outputs/apk/debug -type f -name '*.apk' -print -quit)"
+          test -s "$apk"
+          unzip -l "$apk" > apk-contents.txt
+          for library in libmain.so libGL.so ssggraph.so snddefault.so simuv5.so legacymenu.so libc++_shared.so; do
+            grep -q "lib/arm64-v8a/$library" apk-contents.txt
+          done
+          aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print -quit)"
+          test -n "$aapt"
+          "$aapt" dump badging "$apk" | grep -E "package:|sdkVersion:"
+          echo "APK packaging smoke test passed: $apk"
+
+      - name: Upload Android shell APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: speed-dreams-android-shell-arm64
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
