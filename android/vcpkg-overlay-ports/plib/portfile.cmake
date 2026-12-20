@@ -13,6 +13,15 @@ vcpkg_extract_source_archive(
 
 file(COPY "${CMAKE_CURRENT_LIST_DIR}/CMakeLists.txt" DESTINATION "${SOURCE_PATH}")
 
+# PLIB 1.8.5 only declares these legacy aliases for Win32, but its OpenFlight
+# reader uses them on every platform. Declare the same fixed-width aliases on
+# Android rather than relying on libc to expose non-standard ushort/uint names.
+vcpkg_replace_string(
+    "${SOURCE_PATH}/src/ssg/ssgLoadFLT.cxx"
+    "#ifdef UL_WIN32\ntypedef unsigned short ushort;\ntypedef unsigned int uint;\n#endif"
+    "#if defined(UL_WIN32)\ntypedef unsigned short ushort;\ntypedef unsigned int uint;\n#elif defined(__ANDROID__)\ntypedef unsigned short ushort;\ntypedef unsigned int uint;\n#endif"
+)
+
 vcpkg_cmake_configure(
     SOURCE_PATH "${SOURCE_PATH}"
     OPTIONS
