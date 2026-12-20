@@ -39,7 +39,7 @@ def replace_texture_function(path: Path, text: str, new: str) -> str:
     if end < 0:
         raise RuntimeError(f"Could not find the end of mapTexture in {path}")
     current = text[start:end + 2]
-    baseline_marker = "return iterTex != iterTex.end() ? iterTex->second.c_str() : pszSrcFileName;"
+    baseline_marker = "return iterTex != _mapTextures.end() ? iterTex->second.c_str() : pszSrcFileName;"
     earlier_android_marker = "_autoMappedTexture = target;"
     if baseline_marker not in current and earlier_android_marker not in current:
         raise RuntimeError(
