@@ -23,7 +23,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: speed-dreams-android-${{ github.ref }}
+  group: speed-dreams-android-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
 permissions:
