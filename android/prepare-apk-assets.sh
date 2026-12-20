@@ -11,6 +11,12 @@ DATA_DEST="${ASSET_ROOT}/speed-dreams-data"
 rm -rf "${DATA_DEST}"
 mkdir -p "${DATA_DEST}"
 cp -a "${DATA_SOURCE}/data/." "${DATA_DEST}/"
+OFFICIAL_MANIFEST="${ROOT}/build/android-official-content/official-content.json"
+if [[ -s "${OFFICIAL_MANIFEST}" ]]; then
+    python3 "${ROOT}/tools/install_speed_dreams_content.py" \
+        --manifest "${OFFICIAL_MANIFEST}" \
+        --data-root "${DATA_DEST}"
+fi
 for required in cars tracks drivers config data; do
     [[ -d "${DATA_DEST}/${required}" ]] || {
         echo "Base-data install root is missing ${required}/ after staging." >&2
