@@ -12,9 +12,12 @@ EXPECTED_REVISION = "9a702d031fb09f946865fdcf077e9c2c4886647e"
 
 
 def replace_exact(path: Path, text: str, old: str, new: str, expected: int = 1) -> str:
+    # Check the full replacement first: some replacements intentionally retain
+    # the original block inside the new block (for example the desktop #else
+    # branch). Checking old first would apply the edit again on every run.
+    if text.count(new) >= expected:
+        return text
     if old not in text:
-        if text.count(new) >= expected:
-            return text
         raise RuntimeError(f"Expected source block not found in {path}")
     count = text.count(old)
     if count != expected:
