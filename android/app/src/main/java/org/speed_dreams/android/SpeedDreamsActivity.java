@@ -19,6 +19,7 @@ public final class SpeedDreamsActivity extends SDLActivity {
         return new String[] {
             "--datadir", data.getAbsolutePath(),
             "--libdir", libraries.getAbsolutePath(),
+            "--bindir", libraries.getAbsolutePath(),
             "--localdir", settings.getAbsolutePath()
         };
     }
