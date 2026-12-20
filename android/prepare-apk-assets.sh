@@ -33,7 +33,8 @@ for required in \
     "${LIB_DEST}/modules/graphic/ssggraph.so" \
     "${LIB_DEST}/modules/sound/snddefault.so" \
     "${LIB_DEST}/modules/simu/simuv5.so" \
-    "${LIB_DEST}/modules/userinterface/legacymenu.so"; do
+    "${LIB_DEST}/modules/userinterface/legacymenu.so" \
+    "${LIB_DEST}/drivers/dandroid/dandroid.so"; do
     [[ -s "${required}" ]] || { echo "Missing runtime plugin: ${required}" >&2; exit 4; }
 done
 

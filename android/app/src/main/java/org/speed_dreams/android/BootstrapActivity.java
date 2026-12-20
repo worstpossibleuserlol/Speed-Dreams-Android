@@ -59,6 +59,10 @@ public final class BootstrapActivity extends Activity {
             copyAssetTree("speed-dreams-data", data);
             runOnUiThread(() -> status.setText("Installing engine modules…"));
             copyAssetTree("speed-dreams-libs", libs);
+            File settings = new File(root, "settings");
+            if (!settings.exists() && !settings.mkdirs()) {
+                throw new IOException("Cannot create settings directory.");
+            }
             if (!marker.createNewFile() && !marker.isFile()) {
                 throw new IOException("Could not write installation marker.");
             }
