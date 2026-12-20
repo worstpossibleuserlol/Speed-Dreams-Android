@@ -40,6 +40,21 @@ while IFS= read -r -d '' license; do
 done < <(find "${DATA_SOURCE}" -type f \
     \( -iname 'LICENSE*' -o -iname 'COPYING*' -o -iname 'NOTICE*' \) -print0)
 
+# Stage the small, verified tone-mapped Poly Haven reflection fallback.
+# Track-specific environment maps still take priority in the SSG loader.
+REFLECTION_SOURCE="${ROOT}/build/polyhaven-reflection/env-polyhaven.jpg"
+REFLECTION_MANIFEST="${ROOT}/build/polyhaven-reflection/reflection-manifest.json"
+if [[ -s "${REFLECTION_SOURCE}" && -s "${REFLECTION_MANIFEST}" ]]; then
+    mkdir -p "${DATA_DEST}/data/textures"
+    install -m 0644 "${REFLECTION_SOURCE}" "${DATA_DEST}/data/textures/env-polyhaven.jpg"
+    install -m 0644 "${REFLECTION_MANIFEST}" "${DATA_DEST}/data/textures/env-polyhaven-manifest.json"
+    printf '%s\\n' "Environment panorama: Joburg Central Sunset — Poly Haven (CC0-1.0)" \
+        > "${DATA_DEST}/data/textures/ENVIRONMENT_ASSETS.txt"
+else
+    echo "Verified Poly Haven reflection fallback was not staged." >&2
+    exit 6
+fi
+
 # Preserve the CC0 license texts beside the imported material maps.
 for vendor in \
     ambientcg-asphalt polyhaven-ground-terrain ambientcg-painted-metal \
