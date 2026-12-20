@@ -1,0 +1,3 @@
+[submodule "engine/speed-dreams-code"]
+	path = engine/speed-dreams-code
+	url = https://github.com/Sparky-OS/speed-dreams-code.git
