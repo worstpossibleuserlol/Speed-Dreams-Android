@@ -16,7 +16,7 @@ int main()
     assert(!isSafeDecodedImage(2048, 2048, 0));
     assert(!isSafeDecodedImage(2048, 2048, 5));
     assert(decodedImageBytes(2048, 2048, 4) == 16u * 1024u * 1024u);
-    assert(decodedImageBytes(std::numeric_limits<int>::max(),
-                             std::numeric_limits<int>::max(), 4) == 0);
+    assert(!isSafeDecodedImage(std::numeric_limits<int>::max(),
+                               std::numeric_limits<int>::max(), 4));
     return 0;
 }
