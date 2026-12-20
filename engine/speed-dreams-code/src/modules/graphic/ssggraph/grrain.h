@@ -42,6 +42,7 @@ private:
 	double min_time_before_lt;
 
 	float fov_width, fov_height;
+	double windshield_wiper_phase;
 
 	static sgVec3 min_light;
 	static SGfloat streak_bright_nearmost_layer,
@@ -74,6 +75,7 @@ public:
      */
 
 	void drawPrecipitation(int rain, double rain_norm, double pitch, double roll, double heading, double hspeed);
+	void drawWindshieldEffects(int rain, double rain_norm, double hspeed);
 
     /**
      * Forward the fog color used by the rain rendering.
