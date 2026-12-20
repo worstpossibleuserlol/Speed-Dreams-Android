@@ -180,12 +180,16 @@ if(WIN32)
    copy_dll(moto)
 endif()
 
-# Must be the last ADD_SUBDIRECTORY for FIXUP_BUNDLE to work
-ADD_SUBDIRECTORY(packaging)
+# Desktop installers and CPack resource files are not part of Android's
+# Gradle APK packaging pipeline.
+IF(NOT ANDROID)
+   # Must be the last ADD_SUBDIRECTORY for FIXUP_BUNDLE to work
+   ADD_SUBDIRECTORY(packaging)
 
-IF(OPTION_CHECK_CONTENTS)
-   INCLUDE(cmake/prerelease.cmake)
-ENDIF(OPTION_CHECK_CONTENTS)
+   IF(OPTION_CHECK_CONTENTS)
+      INCLUDE(cmake/prerelease.cmake)
+   ENDIF(OPTION_CHECK_CONTENTS)
 
-INCLUDE(cpack/common.cmake)
-INCLUDE(CPack)
+   INCLUDE(cpack/common.cmake)
+   INCLUDE(CPack)
+ENDIF()
