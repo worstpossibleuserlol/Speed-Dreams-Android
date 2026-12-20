@@ -11,11 +11,12 @@ DATA_DEST="${ASSET_ROOT}/speed-dreams-data"
 
 rm -rf "${DATA_DEST}"
 mkdir -p "${DATA_DEST}"
-cp -a "${DATA_SOURCE}/data/." "${DATA_DEST}/"
+[[ -d "${DATA_DEST}/data/textures" ]] || { echo "Expected data/textures tree was not staged." >&2; exit 3; }
+cp -a "${DATA_SOURCE}/data" "${DATA_DEST}/"
 
 python3 "${ROOT}/android/download-materials.py" \
     --manifest "${ROOT}/android/texture-materials.txt" \
-    --output "${DATA_DEST}" \
+    --output "${DATA_DEST}/data/textures" \
     --source-root "${ROOT}/assets/vendor"
 
 mkdir -p "${DATA_DEST}/licenses"
