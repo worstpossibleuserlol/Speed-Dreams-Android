@@ -27,7 +27,7 @@ class Ac3dMaterialBoundsTests(unittest.TestCase):
         self.assertIn("static _ssgMaterial fallback_material", self.text)
 
     def test_vertex_count_is_bounded_before_model_allocation(self):
-        body = self.text.split("static int do_numvert  ( char *s )", 1)[1].split(
+        body = self.text.split("static int do_numvert  ( char *s )\n{", 1)[1].split(
             "static int do_numsurf", 1
         )[0]
         guard = body.index("vertexCount < 0 || vertexCount > MAX_SAFE_AC3D_VERTICES")
