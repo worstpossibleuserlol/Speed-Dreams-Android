@@ -808,9 +808,15 @@ void GfglFeatures::loadSelection(void* hparmConfig)
 	_mapSelectedInt[AlphaDepth] = getSupported(AlphaDepth);
 
 	// 4) Max texture size : load from config file.
+	// Android's default quality tier keeps 8K/16K masters available for
+	// user selection, but streams them down to 4K unless the user opts in.
+	tdble nDefaultTextureSize = (tdble)getSupported(TextureMaxSize);
+#ifdef __ANDROID__
+	nDefaultTextureSize = MIN(nDefaultTextureSize, 4096.0);
+#endif
 	_mapSelectedInt[TextureMaxSize] =
 		(int)GfParmGetNum(hparm, GFSCR_SECT_GLSELFEATURES, GFSCR_ATT_MAXTEXTURESIZE,
-						  pszNoUnit, (tdble)getSupported(TextureMaxSize));
+						  pszNoUnit, nDefaultTextureSize);
 	if (_mapSelectedInt[TextureMaxSize] > getSupported(TextureMaxSize))
 		_mapSelectedInt[TextureMaxSize] = getSupported(TextureMaxSize);
 
@@ -829,7 +835,7 @@ void GfglFeatures::loadSelection(void* hparmConfig)
 		   == GFSCR_ATT_MULTITEXTURING_ENABLED;
 	_mapSelectedInt[MultiTexturingUnits] =
 		(int)GfParmGetNum(hparm, GFSCR_SECT_GLSELFEATURES, GFSCR_ATT_MULTITEXTURINGUNITS,
-						  pszNoUnit, (tdble)getSupported(TextureMaxSize));
+						  pszNoUnit, (tdble)getSupported(MultiTexturingUnits));
 	if (_mapSelectedInt[MultiTexturingUnits] > getSupported(MultiTexturingUnits))
 		_mapSelectedInt[MultiTexturingUnits] = getSupported(MultiTexturingUnits);
 
@@ -849,9 +855,14 @@ void GfglFeatures::loadSelection(void* hparmConfig)
 									GFSCR_ATT_MULTISAMPLING_ENABLED))
 		   == GFSCR_ATT_MULTISAMPLING_ENABLED;
 
+#ifdef __ANDROID__
+	const tdble nDefaultMultiSamplingSamples = 2.0;
+#else
+	const tdble nDefaultMultiSamplingSamples = 8.0;
+#endif
 	_mapSelectedInt[MultiSamplingSamples] =
 		(int)GfParmGetNum(hparm, GFSCR_SECT_GLSELFEATURES, GFSCR_ATT_MULTISAMPLINGSAMPLES,
-						  pszNoUnit, (tdble)8); // Good but reasonable value.
+						  pszNoUnit, nDefaultMultiSamplingSamples);
 	if (_mapSelectedInt[MultiSamplingSamples] > getSupported(MultiSamplingSamples))
 		_mapSelectedInt[MultiSamplingSamples] = getSupported(MultiSamplingSamples);
 
