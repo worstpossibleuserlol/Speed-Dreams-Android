@@ -13,3 +13,11 @@
 [submodule "assets/vendor/ambientcg-tiles"]
 	path = assets/vendor/ambientcg-tiles
 	url = https://github.com/zuujis-cc0/ambientcg-materials-tiles.git
+
+[submodule "engine/speed-dreams-code"]
+	path = engine/speed-dreams-code
+	url = https://github.com/Sparky-OS/speed-dreams-code.git
+
+[submodule "third_party/gl4es"]
+	path = third_party/gl4es
+	url = https://github.com/ptitSeb/gl4es.git
