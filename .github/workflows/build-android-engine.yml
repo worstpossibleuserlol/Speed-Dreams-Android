@@ -22,6 +22,9 @@ on:
     paths:
       - .github/workflows/build-android-engine.yml
       - android/**
+      - assets/polyhaven-reflections/**
+      - tools/import_polyhaven_reflection.py
+      - tools/tests/test_polyhaven_reflection_importer.py
       - docs/ENGINE_SOURCE.md
       - engine/speed-dreams-code/**
       - vcpkg.json
@@ -78,6 +81,14 @@ jobs:
           python -m py_compile android/download-materials.py
           python android/download-materials.py --validate-only
           python android/download-materials.py --validate-source-maps --source-root assets/vendor
+
+      - name: Download and verify CC0 environment reflection fallback
+        run: |
+          python -m py_compile tools/import_polyhaven_reflection.py
+          python tools/import_polyhaven_reflection.py \
+            --manifest assets/polyhaven-reflections/default-environment.json \
+            --output build/polyhaven-reflection/env-polyhaven.jpg \
+            --manifest-output build/polyhaven-reflection/reflection-manifest.json
 
       - name: Download and verify CC0 environment reflection fallback
         run: |
@@ -206,6 +217,9 @@ jobs:
           done
           grep -q "assets/speed-dreams-data/textures/sd-enhanced/MANIFEST.json" apk-contents.txt
           unzip -p "$apk" assets/speed-dreams-data/textures/sd-enhanced/MANIFEST.json > material-manifest.json
+          grep -q "assets/speed-dreams-data/data/textures/env-polyhaven.jpg" apk-contents.txt
+          unzip -p "$apk" assets/speed-dreams-data/data/textures/env-polyhaven.jpg > reflection.jpg
+          unzip -p "$apk" assets/speed-dreams-data/data/textures/env-polyhaven-manifest.json > reflection-manifest.json
           python - <<'PY'
           import json
           with open("material-manifest.json", encoding="utf-8") as stream:
@@ -213,6 +227,15 @@ jobs:
           assert manifest["count"] == 200, manifest.get("count")
           assert len(manifest["materials"]) == 200
           print("Verified 200 CC0 material maps in the APK.")
+          with open("reflection-manifest.json", encoding="utf-8") as stream:
+              reflection = json.load(stream)
+          import hashlib
+          with open("reflection.jpg", "rb") as stream:
+              digest = hashlib.sha256(stream.read()).hexdigest()
+          assert reflection["asset_id"] == "sunset_jhbcentral"
+          assert reflection["license"] == "CC0-1.0"
+          assert reflection["sha256"] == digest
+          print("Verified the Poly Haven environment reflection fallback and SHA-256.")
           PY
           zipalign="$(find "$ANDROID_HOME/build-tools" -type f -name zipalign -print -quit)"
           test -n "$zipalign"
