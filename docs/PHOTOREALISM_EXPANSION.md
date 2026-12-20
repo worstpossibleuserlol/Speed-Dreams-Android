@@ -31,9 +31,16 @@ or asset count as proof that a feature works in-game.
 ### Cockpit rain effects
 - First-person views receive a restrained screen-space windshield droplet
   layer while the track is wet.
-- An automatic wiper sweep is driven by rain intensity.
-- The overlay saves and restores the legacy OpenGL state it changes and is
-  not drawn over chase or mirror cameras.
+- An automatic wiper sweep is driven by rain intensity and elapsed time, not
+  frame count, so its speed stays consistent across frame rates.
+- Individual droplets slide down the glass with bounded vehicle-speed drift
+  and short streaks; deterministic offsets avoid per-frame random allocation.
+- The precipitation pass clamps invalid intensity/speed inputs, skips empty
+  particle batches and restores the legacy OpenGL state it changes.
+- The windshield overlay saves and restores the legacy OpenGL state it changes
+  and is not drawn over chase or mirror cameras.
+- Standalone C++ regression tests cover frame-rate independence, invalid time
+  values, droplet wrapping, and bounded speed/drift.
 
 This is a lightweight cockpit effect for the existing fixed-function renderer;
 it is not a glass refraction or physically simulated fluid solver.

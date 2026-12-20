@@ -30,6 +30,10 @@
 
 #include <vector>
 #include <algorithm>
+#include <cmath>
+#include <tgf.h>
+
+#include "windshield_effects.h"
 
 namespace ssggraph {
 
@@ -79,7 +83,8 @@ cGrRain::cGrRain() :
 	min_time_before_lt(0.0),
 	fov_width(55.0),
 	fov_height(55.0),
-	windshield_wiper_phase(0.0)
+	windshield_wiper_phase(0.0),
+	windshield_effect_last_time(0.0)
 {
 	for(int i = 0; i < MAX_RAIN_SLICE ; i++)
 		rainpos[i] = (float)ssgaRandom();
@@ -95,7 +100,7 @@ void cGrRain::initialize(int rain, float precipitationDensity)
 {
 	GfLogInfo("Precipitation : Density = %d %%, initial rain strength = %d\n",
 			  (int)precipitationDensity, rain);
-	precipitation_density = precipitationDensity;
+	precipitation_density = (float)(sdwindshield::clampUnit(precipitationDensity / 100.0) * 100.0);
 }
 
 
@@ -123,8 +128,9 @@ cGrRain::drawCone(float baseRadius, float height, int slices, bool down, double 
 		slices = MAX_RAIN_SLICE; // should never happen
 	for( int i = 0 ; i < slices ; i++ )
 	{
-		float x = cos(angle) * (baseRadius + rand() % 10);
-		float y = sin(angle) * (baseRadius + rand() % 10);
+		const float radialOffset = 10.0f * rainpos[(i * 37) % MAX_RAIN_SLICE];
+		float x = cos(angle) * (baseRadius + radialOffset);
+		float y = sin(angle) * (baseRadius + radialOffset);
 		angle += da;
 		sgVec3 dir = {x, -height, y};
 
@@ -164,47 +170,75 @@ cGrRain::drawRain(double pitch, double roll, double heading, double hspeed, doub
 	}
 #endif
 
-	glBindTexture(GL_TEXTURE_2D, 0);
+	const double safeRainNorm = sdwindshield::clampUnit(rain_norm);
+	const double safeDensity = sdwindshield::clampUnit(precipitation_density / 100.0);
+	const int safeRain = std::max(0, std::min(3, rain));
+	const double requestedSlices =
+		(streak_count_min + safeRainNorm * (streak_count_max - streak_count_min))
+		* safeDensity * safeRain;
+	const int slice_count = static_cast<int>(
+		std::max(0.0, std::min((double)MAX_RAIN_SLICE, requestedSlices)));
+	if (slice_count <= 0)
+		return; // drawCone divides by slice_count; zero-density rain is a no-op.
 
+	const double safeSpeed = sdwindshield::safeHorizontalSpeed(hspeed);
+	const double raindrop_speed_kts =
+		(5.0 + safeRainNorm * 15.0) * SG_MPH_TO_MPS * SG_MPS_TO_KT;
+
+	// Keep the precipitation pass from leaking fixed-function state into the
+	// track, car, cockpit or menu passes that follow it.
+	const GLboolean depthEnabled = glIsEnabled(GL_DEPTH_TEST);
+	const GLboolean lightingEnabled = glIsEnabled(GL_LIGHTING);
+	const GLboolean blendEnabled = glIsEnabled(GL_BLEND);
+	const GLboolean fogEnabled = glIsEnabled(GL_FOG);
+	GLint oldMatrixMode = GL_MODELVIEW;
+	GLint oldShadeModel = GL_SMOOTH;
+	GLint oldBlendSrc = GL_SRC_ALPHA;
+	GLint oldBlendDst = GL_ONE_MINUS_SRC_ALPHA;
+	GLint oldTextureBinding = 0;
+	GLfloat oldColor[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+	glGetIntegerv(GL_MATRIX_MODE, &oldMatrixMode);
+	glGetIntegerv(GL_SHADE_MODEL, &oldShadeModel);
+	glGetIntegerv(GL_BLEND_SRC, &oldBlendSrc);
+	glGetIntegerv(GL_BLEND_DST, &oldBlendDst);
+	glGetIntegerv(GL_TEXTURE_BINDING_2D, &oldTextureBinding);
+	glGetFloatv(GL_CURRENT_COLOR, oldColor);
+
+	glBindTexture(GL_TEXTURE_2D, 0);
 	glDisable(GL_DEPTH_TEST);
 	glShadeModel(GL_SMOOTH);
 	glEnable(GL_BLEND);
-	glBlendFunc( GL_ONE, GL_ONE_MINUS_SRC_ALPHA );
-	glDisable( GL_FOG );
+	glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+	glDisable(GL_FOG);
 	glDisable(GL_LIGHTING);
 
-	int slice_count =
-		(int)((streak_count_min + rain_norm * (streak_count_max - streak_count_min))
-			  * (precipitation_density / 100.0)
-			  * rain);
-
-	double raindrop_speed_kts = (5.0 + rain_norm * 15.0) * SG_MPH_TO_MPS * SG_MPS_TO_KT;
-
-	float angle = (float)(atan(hspeed / raindrop_speed_kts) * SG_RADIANS_TO_DEGREES);
+	float angle = (float)(atan(safeSpeed / raindrop_speed_kts) * SG_RADIANS_TO_DEGREES);
+	glMatrixMode(GL_MODELVIEW);
 	glPushMatrix();
 
-	// the cone rotate with hspeed
-	angle = (float)(-pitch - angle);
-	glRotatef((float)roll, 0.0, 0.0, 1.0);
-	glRotatef((float)heading, 0.0, 1.0, 0.0);
+	// The precipitation cone leans with the viewer's horizontal velocity.
+	angle = (float)(-sdwindshield::finiteOr(pitch, 0.0) - angle);
+	glRotatef((float)sdwindshield::finiteOr(roll, 0.0), 0.0, 0.0, 1.0);
+	glRotatef((float)sdwindshield::finiteOr(heading, 0.0), 0.0, 1.0, 0.0);
 	glRotatef(angle, 1.0, 0.0, 0.0);
 
-	// up cone
-	if (angle == 0.0)
+	if (angle == 0.0f)
 		cone_height = 40.0;
-	drawCone(cone_base_radius, cone_height, slice_count, true, rain_norm, hspeed);
+	drawCone(cone_base_radius, cone_height, slice_count, true, safeRainNorm, safeSpeed);
 
-	// down cone (usually not visible)
-	//if(angle > 0.0 || heading != 0.0)
-	if(angle > 0.0)
-		drawCone(cone_base_radius, -cone_height, slice_count, false, rain_norm, hspeed);
+	if (angle > 0.0f)
+		drawCone(cone_base_radius, -cone_height, slice_count, false, safeRainNorm, safeSpeed);
 
 	glPopMatrix();
-
-	glEnable(GL_LIGHTING);
-	glBlendFunc ( GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA ) ;
-	glEnable( GL_FOG );
-	glEnable(GL_DEPTH_TEST);
+	glMatrixMode(oldMatrixMode);
+	glBindTexture(GL_TEXTURE_2D, (GLuint)oldTextureBinding);
+	glBlendFunc((GLenum)oldBlendSrc, (GLenum)oldBlendDst);
+	glColor4fv(oldColor);
+	glShadeModel((GLenum)oldShadeModel);
+	if (depthEnabled) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
+	if (lightingEnabled) glEnable(GL_LIGHTING); else glDisable(GL_LIGHTING);
+	if (blendEnabled) glEnable(GL_BLEND); else glDisable(GL_BLEND);
+	if (fogEnabled) glEnable(GL_FOG); else glDisable(GL_FOG);
 }
 
 
@@ -223,8 +257,19 @@ void cGrRain::drawWindshieldEffects(int rain, double rain_norm, double hspeed)
     if (rain <= 0)
         return;
 
-    const float intensity = (float)std::max(0.0, std::min(1.0,
-        (double)rain * std::max(0.0, std::min(1.0, rain_norm)) / 3.0));
+    const double clockNow = GfTimeClock();
+    double frameDelta = 0.0;
+    if (std::isfinite(clockNow) && clockNow >= 0.0)
+    {
+        frameDelta = windshield_effect_last_time > 0.0
+            ? clockNow - windshield_effect_last_time
+            : 1.0 / 60.0;
+        windshield_effect_last_time = clockNow;
+    }
+    const double safeNow = sdwindshield::finiteOr(clockNow, 0.0);
+    const float intensity = (float)sdwindshield::clampUnit(
+        (double)std::max(0, std::min(3, rain)) *
+        sdwindshield::clampUnit(rain_norm) / 3.0);
     if (intensity <= 0.0f)
         return;
 
@@ -277,27 +322,61 @@ void cGrRain::drawWindshieldEffects(int rain, double rain_norm, double hspeed)
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(GL_FALSE);
 
-    // Small glass beads; a slight speed-dependent horizontal drift makes the
-    // pattern feel attached to a moving windshield without expensive particles.
-    const float drift = (float)std::max(-0.08, std::min(0.08, hspeed * 0.0008));
-    glPointSize(2.0f + intensity * 1.5f);
-    glColor4f(0.72f, 0.84f, 0.94f, 0.12f + intensity * 0.24f);
-    glBegin(GL_POINTS);
+    // Each bead moves continuously down the glass. Time-based offsets keep
+    // the effect stable at 30/60/120 FPS instead of advancing once per frame.
+    static const double dropletSpeeds[] = {
+        0.05, 0.08, 0.04, 0.07, 0.06, 0.10, 0.045, 0.075,
+        0.055, 0.09, 0.04, 0.065, 0.085, 0.05, 0.095, 0.06,
+        0.07, 0.035, 0.055, 0.045, 0.08, 0.065, 0.09, 0.05
+    };
+    static const double dropletPhases[] = {
+        0.02, 0.41, 0.18, 0.72, 0.55, 0.30, 0.87, 0.12,
+        0.64, 0.22, 0.48, 0.91, 0.34, 0.77, 0.06, 0.59,
+        0.26, 0.82, 0.15, 0.68, 0.39, 0.95, 0.51, 0.09
+    };
+    const float drift = (float)sdwindshield::safeHorizontalDrift(hspeed);
+    const double animationTime = std::max(0.0, safeNow);
+    const float tailLength = 0.006f + intensity * 0.025f;
+
+    glLineWidth(1.0f);
+    glBegin(GL_LINES);
     for (unsigned int i = 0; i < sizeof(droplets) / sizeof(droplets[0]); ++i)
     {
-        const float x = std::max(-0.98f, std::min(0.98f, droplets[i][0] - drift));
-        glVertex2f(x, droplets[i][1]);
+        const double travel = sdwindshield::dropletTravel(
+            animationTime, dropletSpeeds[i], dropletPhases[i]);
+        const float y = (float)sdwindshield::wrappedDropletY(
+            droplets[i][1], travel);
+        const float sway = (float)(sin(animationTime * 0.45 + i * 1.7) * 0.006);
+        const float x = std::max(-0.98f, std::min(0.98f,
+            droplets[i][0] - drift + sway));
+        const float alpha = 0.06f + intensity * 0.13f;
+        glColor4f(0.68f, 0.82f, 0.94f, alpha);
+        glVertex2f(x, y + tailLength * 0.6f);
+        glVertex2f(x + drift * 0.12f, y - tailLength);
     }
     glEnd();
 
-    // Rain automatically starts the wiper. Its sweep rate follows rain
-    // intensity; the reciprocal sweep gives a natural return stroke.
-    windshield_wiper_phase += 0.006 + intensity * 0.018;
-    if (windshield_wiper_phase >= 1.0)
-        windshield_wiper_phase -= 1.0;
-    const double sweep = windshield_wiper_phase < 0.5
-        ? windshield_wiper_phase * 2.0
-        : (1.0 - windshield_wiper_phase) * 2.0;
+    glPointSize(2.0f + intensity * 1.5f);
+    glColor4f(0.82f, 0.91f, 0.98f, 0.12f + intensity * 0.24f);
+    glBegin(GL_POINTS);
+    for (unsigned int i = 0; i < sizeof(droplets) / sizeof(droplets[0]); ++i)
+    {
+        const double travel = sdwindshield::dropletTravel(
+            animationTime, dropletSpeeds[i], dropletPhases[i]);
+        const float y = (float)sdwindshield::wrappedDropletY(
+            droplets[i][1], travel);
+        const float sway = (float)(sin(animationTime * 0.45 + i * 1.7) * 0.006);
+        const float x = std::max(-0.98f, std::min(0.98f,
+            droplets[i][0] - drift + sway));
+        glVertex2f(x, y);
+    }
+    glEnd();
+
+    // The sweep phase is elapsed-time based, so wiper speed does not change
+    // with the device frame rate.
+    windshield_wiper_phase = sdwindshield::advanceWiperPhase(
+        windshield_wiper_phase, frameDelta, intensity);
+    const double sweep = 0.5 - 0.5 * cos(windshield_wiper_phase * 2.0 * SG_PI);
     const double angle = -0.92 + sweep * 1.84;
     const float pivotX = -0.08f;
     const float pivotY = -0.84f;
