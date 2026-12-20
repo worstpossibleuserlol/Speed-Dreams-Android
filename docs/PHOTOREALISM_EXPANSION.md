@@ -244,3 +244,12 @@ their code, assets, tests and in-game evidence pass the acceptance rules above.
   one-tap copy-path action; installation errors reveal a retry action.
 - File path, size, duplicate-entry and CRC checks remain in place, and data
   is still activated only after the complete staging extraction succeeds.
+
+
+### Wet-weather automatic lights
+- The renderer now enables low-beam and rear running-light billboards when
+  the shared track water state reaches the wet-weather threshold.
+- High beams remain controlled by the driver; normal manual lighting remains
+  unchanged when the track is dry.
+- The threshold helper treats non-finite water values as dry and is unit
+  tested.

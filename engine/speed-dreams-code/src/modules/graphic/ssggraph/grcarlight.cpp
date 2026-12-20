@@ -26,6 +26,7 @@
 #include "grcar.h"		//grCarInfo
 #include "grscene.h"	//CarlightAnchor
 #include "brake_glow.h"
+#include "auto_headlights.h"
 #include "grutil.h"
 
 #ifdef DMALLOC
@@ -481,6 +482,8 @@ void grUpdateCarlight(tCarElt *car,class cGrPerspCamera *curCam, int disp)
 
 	int i = 0;
 	ssgVtxTableCarlight	*clight;
+	const bool wetWeatherLights = grTrack &&
+		sdautoheadlights::shouldEnableLowBeam(grTrack->local.water);
 
 	for (i = 0; i < theCarslight[car->index].numberCarlight; i++) {
 		if (theCarslight[car->index].lightAnchor->getNumKids() != 0) {
@@ -504,7 +507,7 @@ void grUpdateCarlight(tCarElt *car,class cGrPerspCamera *curCam, int disp)
 						DoDraw = true;
 					break;
 				case LIGHT_TYPE_FRONT:
-					if (car->_lightCmd & RM_LIGHT_HEAD1)
+					if ((car->_lightCmd & RM_LIGHT_HEAD1) || wetWeatherLights)
 						DoDraw = true;
 					break;
 				case LIGHT_TYPE_FRONT2:
@@ -513,12 +516,12 @@ void grUpdateCarlight(tCarElt *car,class cGrPerspCamera *curCam, int disp)
 					break;
 				case LIGHT_TYPE_REAR:
 					if ((car->_lightCmd & RM_LIGHT_HEAD1) ||
-						(car->_lightCmd & RM_LIGHT_HEAD2))
+						(car->_lightCmd & RM_LIGHT_HEAD2) || wetWeatherLights)
 						DoDraw = true;
 					break;
 				case LIGHT_TYPE_REAR2:
 					if ((car->_lightCmd & RM_LIGHT_HEAD1) ||
-						(car->_lightCmd & RM_LIGHT_HEAD2))
+						(car->_lightCmd & RM_LIGHT_HEAD2) || wetWeatherLights)
 						DoDraw = true;
 					break;
 				default:

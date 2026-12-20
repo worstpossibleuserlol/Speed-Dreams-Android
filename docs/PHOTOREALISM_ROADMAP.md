@@ -167,3 +167,11 @@ completed versus expected extracted data, provides a retry action after a
 failed install, and can copy the exact app-specific OBB folder path when the
 expansion file is missing. Extraction remains off the UI thread and retains
 the existing path, size, duplicate and CRC validation before data activation.
+
+
+### Automatic low-beam lighting in wet weather
+When the track's shared water state is at least 0.15, vehicle low-beam and
+rear running lights are drawn automatically. High beams remain driver
+controlled, and a dry track does not force lighting on. The threshold is
+centralized in a tested helper and reads the same track state used by wet
+surface and tyre-spray systems.
