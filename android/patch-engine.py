@@ -50,12 +50,17 @@ def replace_texture_function(path: Path, text: str, new: str) -> str:
 
 
 def load_texture_manifest(path: Path) -> dict[str, list[str]]:
-    """Load and validate the shared 100-material manifest."""
+    """Load and validate the 200-material CC0 manifest."""
     groups: dict[str, list[str]] = {
         "asphalt": [],
         "metal": [],
         "tiles": [],
         "terrain": [],
+        "stone": [],
+        "concrete": [],
+        "plastic": [],
+        "fabric": [],
+        "wood": [],
     }
     seen: set[str] = set()
     for line_number, raw_line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -77,10 +82,22 @@ def load_texture_manifest(path: Path) -> dict[str, list[str]]:
         seen.add(relative_path)
         groups[category].append(relative_path)
 
-    expected = {"asphalt": 23, "metal": 18, "tiles": 30, "terrain": 29}
+    expected = {
+        "asphalt": 23,
+        "metal": 18,
+        "tiles": 30,
+        "terrain": 29,
+        "stone": 20,
+        "concrete": 20,
+        "plastic": 20,
+        "fabric": 20,
+        "wood": 20,
+    }
     actual = {category: len(paths) for category, paths in groups.items()}
     if actual != expected:
         raise RuntimeError(f"Texture manifest count mismatch: {actual}; expected {expected}")
+    if sum(actual.values()) != 200:
+        raise RuntimeError(f"Texture manifest must contain exactly 200 materials, found {sum(actual.values())}")
     return groups
 
 
@@ -91,6 +108,11 @@ def render_map_texture_function(groups: dict[str, list[str]]) -> str:
         ("metal", "metalTextures"),
         ("tiles", "tileTextures"),
         ("terrain", "terrainTextures"),
+        ("stone", "stoneTextures"),
+        ("concrete", "concreteTextures"),
+        ("plastic", "plasticTextures"),
+        ("fabric", "fabricTextures"),
+        ("wood", "woodTextures"),
     )
     lines = [
         "const char* grssgLoaderOptions::mapTexture(const char* pszSrcFileName) const",
@@ -166,8 +188,20 @@ def render_map_texture_function(groups: dict[str, list[str]]) -> str:
         "        selectedTextures = metalTextures;",
         "        selectedTextureCount = sizeof(metalTextures) / sizeof(metalTextures[0]);",
         "    }",
+        "    else if (source.find(\"stone\") != std::string::npos",
+        "        || source.find(\"cobble\") != std::string::npos",
+        "        || source.find(\"slate\") != std::string::npos",
+        "        || source.find(\"masonry\") != std::string::npos)",
+        "    {",
+        "        selectedTextures = stoneTextures;",
+        "        selectedTextureCount = sizeof(stoneTextures) / sizeof(stoneTextures[0]);",
+        "    }",
+        "    else if (source.find(\"concrete\") != std::string::npos)",
+        "    {",
+        "        selectedTextures = concreteTextures;",
+        "        selectedTextureCount = sizeof(concreteTextures) / sizeof(concreteTextures[0]);",
+        "    }",
         "    else if (source.find(\"tile\") != std::string::npos",
-        "        || source.find(\"concrete\") != std::string::npos",
         "        || source.find(\"pavement\") != std::string::npos",
         "        || source.find(\"sidewalk\") != std::string::npos",
         "        || source.find(\"curb\") != std::string::npos",
@@ -175,6 +209,25 @@ def render_map_texture_function(groups: dict[str, list[str]]) -> str:
         "    {",
         "        selectedTextures = tileTextures;",
         "        selectedTextureCount = sizeof(tileTextures) / sizeof(tileTextures[0]);",
+        "    }",
+        "    else if (source.find(\"plastic\") != std::string::npos",
+        "        || source.find(\"vinyl\") != std::string::npos)",
+        "    {",
+        "        selectedTextures = plasticTextures;",
+        "        selectedTextureCount = sizeof(plasticTextures) / sizeof(plasticTextures[0]);",
+        "    }",
+        "    else if (source.find(\"fabric\") != std::string::npos",
+        "        || source.find(\"cloth\") != std::string::npos",
+        "        || source.find(\"upholstery\") != std::string::npos)",
+        "    {",
+        "        selectedTextures = fabricTextures;",
+        "        selectedTextureCount = sizeof(fabricTextures) / sizeof(fabricTextures[0]);",
+        "    }",
+        "    else if (source.find(\"wood\") != std::string::npos",
+        "        || source.find(\"timber\") != std::string::npos)",
+        "    {",
+        "        selectedTextures = woodTextures;",
+        "        selectedTextureCount = sizeof(woodTextures) / sizeof(woodTextures[0]);",
         "    }",
         "    else if (source.find(\"mud\") != std::string::npos",
         "        || source.find(\"gravel\") != std::string::npos",
@@ -226,6 +279,8 @@ def main() -> int:
         "src/modules/graphic/ssggraph/grloadac.h",
         "src/modules/graphic/ssggraph/grloadac.cpp",
         "src/modules/graphic/ssggraph/grmain.cpp",
+        "src/main/CMakeLists.txt",
+        "src/main/main.cpp",
     )
     missing = [name for name in required_engine_files if not (engine / name).is_file()]
     if missing:
@@ -316,6 +371,51 @@ def main() -> int:
         "IF(OPENGL_FOUND)\n    TARGET_LINK_LIBRARIES(tgfclient ${OPENGL_LIBRARY})\nENDIF(OPENGL_FOUND)",
         "IF(OPENGL_FOUND)\n    TARGET_LINK_LIBRARIES(tgfclient ${OPENGL_LIBRARY})\nENDIF(OPENGL_FOUND)\n\n"
         "IF(ANDROID)\n    target_link_libraries(tgfclient PRIVATE speed_dreams_glu_compat)\nENDIF()",
+    )
+    staged[path] = text
+
+    # SDLActivity loads a shared library and calls SDL_main; desktop builds
+    # keep SDL_MAIN_HANDLED and the ordinary executable entry point.
+    path = engine / "src/main/main.cpp"
+    text = path.read_text(encoding="utf-8")
+    text = replace_exact(
+        path,
+        text,
+        "#define SDL_MAIN_HANDLED",
+        "#if !defined(__ANDROID__)\n"
+        "#define SDL_MAIN_HANDLED\n"
+        "#else\n"
+        "#include <SDL_main.h>\n"
+        "#endif",
+    )
+    staged[path] = text
+
+    # Produce libmain.so for SDLActivity instead of an Android console executable.
+    path = engine / "src/main/CMakeLists.txt"
+    text = path.read_text(encoding="utf-8")
+    old_entry = "SD_ADD_EXECUTABLE(${_TARGET_NAME} ${_SOURCES})"
+    if old_entry not in text:
+        candidates = [
+            line.strip() for line in text.splitlines()
+            if "SD_ADD_EXECUTABLE(" in line and "_TARGET_NAME" in line
+        ]
+        if len(candidates) != 1:
+            raise RuntimeError(
+                f"Expected one Speed Dreams executable declaration in {path}; found {candidates!r}"
+            )
+        old_entry = candidates[0]
+    text = replace_exact(
+        path,
+        text,
+        old_entry,
+        "IF(ANDROID)\n"
+        "    ADD_LIBRARY(${_TARGET_NAME} SHARED ${_SOURCES})\n"
+        "    SET_TARGET_PROPERTIES(${_TARGET_NAME} PROPERTIES\n"
+        "        OUTPUT_NAME main\n"
+        "        LIBRARY_OUTPUT_DIRECTORY \"${CMAKE_BINARY_DIR}/lib\")\n"
+        "ELSE()\n"
+        "    SD_ADD_EXECUTABLE(${_TARGET_NAME} ${_SOURCES})\n"
+        "ENDIF()",
     )
     staged[path] = text
 
@@ -416,6 +516,45 @@ def main() -> int:
     )
     staged[path] = text
 
+    # Android's SDLActivity loads libmain.so and resolves the C SDL_main symbol.
+    path = engine / "cmake/macros.cmake"
+    text = path.read_text(encoding="utf-8")
+    text = replace_exact(
+        path,
+        text,
+        "  # Standard ADD_EXECUTABLE command.\n"
+        "  ADD_EXECUTABLE(${TARGET_NAME} ${ARGN})\n\n"
+        "  # Change target location (for running in build-tree without installing).\n"
+        "  SET(_TGT_DIR \"${CMAKE_BINARY_DIR}/${SD_BINDIR}\")",
+        "  # Android loads the game through SDLActivity from libmain.so.\n"
+        "  IF(ANDROID)\n"
+        "    ADD_LIBRARY(${TARGET_NAME} SHARED ${ARGN})\n"
+        "    SET_TARGET_PROPERTIES(${TARGET_NAME} PROPERTIES OUTPUT_NAME main)\n"
+        "  ELSE()\n"
+        "    ADD_EXECUTABLE(${TARGET_NAME} ${ARGN})\n"
+        "  ENDIF()\n\n"
+        "  # Change target location (for running in build-tree without installing).\n"
+        "  SET(_TGT_DIR \"${CMAKE_BINARY_DIR}/${SD_BINDIR}\")\n"
+        "  IF(ANDROID)\n"
+        "    SET_TARGET_PROPERTIES(${TARGET_NAME} PROPERTIES LIBRARY_OUTPUT_DIRECTORY \"${_TGT_DIR}\")\n"
+        "  ENDIF()",
+    )
+    staged[path] = text
+
+    path = engine / "src/main/main.cpp"
+    text = path.read_text(encoding="utf-8")
+    text = replace_exact(
+        path,
+        text,
+        "int\nmain(int argc, char *argv[])",
+        "#if defined(__ANDROID__)\n"
+        'extern "C" __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])\n'
+        "#else\n"
+        "int\nmain(int argc, char *argv[])\n"
+        "#endif",
+    )
+    staged[path] = text
+
     # Integrate selected CC0 2K material colour maps into the live SSG track loader.
     path = engine / "src/modules/graphic/ssggraph/grloadac.h"
     text = path.read_text(encoding="utf-8")
@@ -485,13 +624,82 @@ bool grssgLoaderOptions::textureMapping() const"""
     )
     staged[path] = text
 
+    # Build the SDL Android entry point as libmain.so. SDLActivity loads this
+    # library and invokes SDL_main; JNI_OnLoad is retained from static SDL2.
+    path = engine / "src/main/CMakeLists.txt"
+    text = path.read_text(encoding="utf-8")
+    text = replace_exact(
+        path,
+        text,
+        "SD_ADD_EXECUTABLE(${_TARGET_NAME} ${_SOURCES})",
+        "IF(ANDROID)\n"
+        "    ADD_LIBRARY(${_TARGET_NAME} SHARED ${_SOURCES})\n"
+        "    SET_TARGET_PROPERTIES(${_TARGET_NAME} PROPERTIES OUTPUT_NAME main)\n"
+        "    TARGET_COMPILE_DEFINITIONS(${_TARGET_NAME} PRIVATE main=SDL_main)\n"
+        "    TARGET_LINK_OPTIONS(${_TARGET_NAME} PRIVATE \"-Wl,-u,JNI_OnLoad\")\n"
+        "ELSE()\n"
+        "    SD_ADD_EXECUTABLE(${_TARGET_NAME} ${_SOURCES})\n"
+        "ENDIF(ANDROID)",
+    )
+    text = replace_exact(
+        path,
+        text,
+        "IF(UNIX)\n    SD_INSTALL_FILES(MAN",
+        "IF(UNIX AND NOT ANDROID)\n    SD_INSTALL_FILES(MAN",
+    )
+    staged[path] = text
+
+    # Use SDL's Android internal files directory for Speed Dreams' writable
+    # settings and installed module/data trees.
+    path = engine / "src/main/main.cpp"
+    text = path.read_text(encoding="utf-8")
+    text = replace_exact(
+        path,
+        text,
+        "#include <sstream>\n",
+        "#include <sstream>\n"
+        "#ifdef __ANDROID__\n"
+        "#include <SDL_system.h>\n"
+        "#include <vector>\n"
+        "#endif\n",
+    )
+    text = replace_exact(
+        path,
+        text,
+        "pApp->initialize(/*bLoggingEnabled=*/true, argc, argv);",
+        "#ifdef __ANDROID__\n"
+        "    const char* internalStorage = SDL_AndroidGetInternalStoragePath();\n"
+        "    if (!internalStorage || !*internalStorage) {\n"
+        "        std::cerr << \"Could not resolve Android internal storage\" << std::endl;\n"
+        "        return 1;\n"
+        "    }\n"
+        "    const std::string runtimeRoot = std::string(internalStorage) + \"/speed-dreams\";\n"
+        "    std::vector<std::string> androidArgs;\n"
+        "    androidArgs.reserve(static_cast<std::size_t>(argc) + 9);\n"
+        "    androidArgs.push_back(argv[0] ? argv[0] : \"speed-dreams\");\n"
+        "    androidArgs.push_back(\"--localdir\"); androidArgs.push_back(runtimeRoot + \"/user\");\n"
+        "    androidArgs.push_back(\"--libdir\"); androidArgs.push_back(runtimeRoot + \"/lib/\");\n"
+        "    androidArgs.push_back(\"--bindir\"); androidArgs.push_back(runtimeRoot + \"/bin\");\n"
+        "    androidArgs.push_back(\"--datadir\"); androidArgs.push_back(runtimeRoot + \"/share/games/speed-dreams-2\");\n"
+        "    for (int i = 1; i < argc; ++i) androidArgs.push_back(argv[i]);\n"
+        "    std::vector<char*> androidArgv;\n"
+        "    androidArgv.reserve(androidArgs.size() + 1);\n"
+        "    for (std::string& arg : androidArgs) androidArgv.push_back(&arg[0]);\n"
+        "    androidArgv.push_back(nullptr);\n"
+        "    argc = static_cast<int>(androidArgs.size());\n"
+        "    argv = androidArgv.data();\n"
+        "#endif\n"
+        "    pApp->initialize(/*bLoggingEnabled=*/true, argc, argv);",
+    )
+    staged[path] = text
+
     # All replacements are validated before any source file is written.
     for path, text in staged.items():
         path.write_text(text, encoding="utf-8", newline="\n")
 
     print("Applied Android GLES2 + GL4ES compatibility edits.")
     print("Engine revision:", revision)
-    print("Texture manifest: 100 deterministic 2K diffuse-material entries validated.")
+    print("Texture manifest: 200 deterministic 2K diffuse-material entries validated.")
     print("Changed files:", len(staged))
     return 0
 

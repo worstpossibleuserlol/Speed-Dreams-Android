@@ -1,0 +1,176 @@
+name: Build Speed Dreams engine for Android ARM64
+
+on:
+  push:
+    branches:
+      - android/full-engine-arm64
+      - android/apk-readiness
+    paths:
+      - .github/workflows/build-android-engine.yml
+      - android/**
+      - docs/ENGINE_SOURCE.md
+      - engine/speed-dreams-code/**
+      - vcpkg.json
+  pull_request:
+    branches:
+      - main
+    paths:
+      - .github/workflows/build-android-engine.yml
+      - android/**
+      - docs/ENGINE_SOURCE.md
+      - engine/speed-dreams-code/**
+      - vcpkg.json
+  workflow_dispatch:
+
+concurrency:
+  group: speed-dreams-android-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  full-engine-arm64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      VCPKG_ROOT: ${{ github.workspace }}/.vcpkg
+      VCPKG_COMMIT: 9818f30a97c7d9a6e00fc86708cd065773d16ec8
+      GL4ES_REV: afa2a3466a91b6e84c284e95e7586107c4cbd869
+      FREESOLID_REV: 2c0071923be6afb487ed4e3b84da501f0a2e7e2d
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+
+      - name: Fetch pinned Speed Dreams base data
+        run: |
+          git submodule update --init assets/vendor/speed-dreams-data
+          test -d assets/vendor/speed-dreams-data/data
+          find assets/vendor/speed-dreams-data -type f \( -iname 'LICENSE*' -o -iname 'COPYING*' \) -print -quit | grep -q .
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Validate the 200-map material manifest
+        run: |
+          python -m py_compile android/download-materials.py
+          python android/download-materials.py --validate-only
+          python android/download-materials.py --validate-source-maps
+
+      - name: Verify and patch vendored engine source
+        run: |
+          python -m py_compile android/patch-engine.py
+          python android/patch-engine.py engine/speed-dreams-code
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android build platform and pinned NDK
+        run: |
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "cmake;3.22.1" "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Install host build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes ninja-build pkg-config autoconf automake libtool
+
+      - name: Fetch pinned GL4ES source and headers
+        run: |
+          git clone --quiet https://github.com/ptitSeb/gl4es.git third_party/gl4es
+          git -C third_party/gl4es fetch --quiet origin "$GL4ES_REV"
+          git -C third_party/gl4es checkout --quiet --detach "$GL4ES_REV"
+          echo "SPEED_DREAMS_GL4ES_INCLUDE=$GITHUB_WORKSPACE/third_party/gl4es/include" >> "$GITHUB_ENV"
+
+      - name: Fetch pinned FreeSOLID dependency
+        run: |
+          git clone --quiet https://forge.a-lec.org/speed-dreams/freesolid.git engine/speed-dreams-code/freesolid
+          git -C engine/speed-dreams-code/freesolid fetch --quiet origin "$FREESOLID_REV"
+          git -C engine/speed-dreams-code/freesolid checkout --quiet --detach "$FREESOLID_REV"
+          test -f engine/speed-dreams-code/freesolid/CMakeLists.txt
+
+      - name: Bootstrap pinned vcpkg
+        run: |
+          git clone --quiet https://github.com/microsoft/vcpkg.git "$VCPKG_ROOT"
+          git -C "$VCPKG_ROOT" fetch --quiet --depth=1 origin "$VCPKG_COMMIT"
+          git -C "$VCPKG_ROOT" checkout --quiet --detach "$VCPKG_COMMIT"
+          "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
+
+      - name: Build pinned Android ARM64 dependencies
+        run: |
+          "$VCPKG_ROOT/vcpkg" install \
+            --triplet arm64-android \
+            --overlay-triplets "$GITHUB_WORKSPACE/android/vcpkg-triplets" \
+            --overlay-ports "$GITHUB_WORKSPACE/android/vcpkg-overlay-ports" \
+            --x-manifest-root="$GITHUB_WORKSPACE" \
+            --no-print-usage
+
+      - name: Configure and compile the full Speed Dreams engine
+        run: android/build-android-engine.sh
+
+      - name: Verify full-engine native outputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          main_library="$(find build/android-engine-arm64 -type f -name 'libmain.so' -print -quit)"
+          test -n "$main_library"
+          for module in libGL.so ssggraph.so snddefault.so simuv5.so legacymenu.so; do
+            find build/android-engine-arm64 -type f -name "$module" -print -quit | grep -q .
+          done
+          echo "SDL Android entry library: $main_library"
+          echo "Verified ARM64 GL4ES, graphics, sound, simulation and legacy UI modules."
+
+      - name: Stage native libraries for the Android application
+        run: |
+          android/prepare-apk-libs.sh
+          android/prepare-apk-assets.sh
+
+      - name: Build Android shell APK
+        run: gradle -p android :app:assembleDebug --no-daemon
+
+      - name: Inspect Android APK contents
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="$(find android/app/build/outputs/apk/debug -type f -name '*.apk' -print -quit)"
+          test -s "$apk"
+          unzip -l "$apk" > apk-contents.txt
+          for library in libmain.so libGL.so ssggraph.so snddefault.so simuv5.so legacymenu.so libc++_shared.so; do
+            grep -q "lib/arm64-v8a/$library" apk-contents.txt
+          done
+          grep -q "assets/speed-dreams-data/sd-enhanced/MANIFEST.json" apk-contents.txt
+          grep -q "assets/speed-dreams-libs/modules/graphic/ssggraph.so" apk-contents.txt
+          unzip -p "$apk" assets/speed-dreams-data/sd-enhanced/MANIFEST.json > material-manifest.json
+          python - <<'PY'
+          import json
+          with open("material-manifest.json", encoding="utf-8") as stream:
+              manifest = json.load(stream)
+          assert manifest["count"] == 200, manifest.get("count")
+          assert len(manifest["materials"]) == 200
+          print("Verified 200 CC0 material maps in the APK.")
+          PY
+          aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print -quit)"
+          test -n "$aapt"
+          "$aapt" dump badging "$apk" | grep -E "package:|sdkVersion:"
+          echo "APK packaging smoke test passed: $apk"
+
+      - name: Upload Android shell APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: speed-dreams-android-shell-arm64
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14

@@ -2,51 +2,67 @@
 
 Updated: 20 December 2026
 
-## Completed in this integration milestone
+## Verified foundations
 
-- The Android patcher now supports the project's vendored engine directory.
-  For a vendored checkout, it validates the engine revision using the exact
-  pinned commit in `docs/ENGINE_SOURCE.md`; it no longer assumes a nested
-  `.git` directory exists.
-- The Android GL4ES/GLU foundation has been moved into the mainline integration
-  branch and fetches GL4ES at a fixed commit.
-- Texture activation is opt-in and guarded by
-  `SD_ENHANCED_TRACK_MATERIALS`, so a build without the optional texture
-  payload retains its original track textures.
-- CI is configured to apply the patch to the vendored engine, verify
-  idempotence and whitespace, and compile GL4ES plus the GLU shim for
-  `arm64-v8a`.
+- Vendored Speed Dreams engine source is pinned to upstream commit
+  `9a702d031fb09f946865fdcf077e9c2c4886647e`.
+- GL4ES + GLU compatibility compiled for Android `arm64-v8a` with the
+  pinned NDK in the foundation CI.
+- The engine patcher passes Python syntax, application, idempotence and
+  whitespace checks.
+- The PLIB Android GLX header override is applied after PLIB targets exist;
+  it avoids importing desktop X11 headers. Full dependency/engine retest is
+  still running.
+- The pinned Speed Dreams base-data submodule is fetched for Android builds,
+  and its license/notice files are staged into the app package.
+- The SDL 2.32.10 Java activity sources, Android manifest, ARM64 Gradle
+  application shell, first-run data/module installer and runtime argument
+  wiring are committed.
 
-## CI evidence
+## Graphics and content inventory
 
-- Successful run: [Verify Android mainline foundation](https://github.com/worstpossibleuserlol/Speed-Dreams-Android/actions/runs/50593455517)
-- The run compiled `libGL.so` and `libspeed_dreams_glu_compat.a` for Android `arm64-v8a`.
-- This result covers GL4ES and the GLU shim only; it is not a full engine build.
+- Exactly 200 pinned CC0 2K diffuse maps are listed in
+  `android/texture-materials.txt`. The Android build downloads each from its
+  pinned source commit, checks JPEG signatures and size limits, records
+  SHA-256 hashes, and stages them into the game data tree.
+- The Android SSG material selector is enabled for these 200 paths. It is a
+  diffuse-map replacement path, not a completed multi-channel PBR renderer.
+- The official content importer verified 147 optional packages: 73 cars and
+  74 tracks. Nineteen other entries were skipped by the import checks. These
+  optional packages are available separately in the photorealism asset bundle
+  and are not all embedded in the APK.
+- The photorealism bundle contains 13 pinned CC0 source repositories plus
+  eligible official downloads, published as seven checksum-verified chunks:
+  [asset release](https://github.com/worstpossibleuserlol/Speed-Dreams-Android/releases/tag/photorealism-assets-f6359664e3e1).
 
-## Not completed
+## APK readiness gates
 
 | Area | Status |
 |---|---|
-| GL4ES + GLU Android ARM64 compile | **Passed** (NDK 27.2.12479018, `arm64-v8a`, API 26) |
-| Android patcher on vendored engine | **Passed**: syntax, patch application, GL4ES initializer, texture gate, idempotence and `git diff --check` |
-| Full Speed Dreams engine compile | Not yet attempted; Android dependency closure is incomplete |
-| Base game data | Separate pinned dependency; not integrated into app assets |
-| SDL Android Activity / app manifest | Not yet present |
-| Gradle APK packaging | Not yet present |
-| Device launch / touch controls / runtime profiling | Not yet tested |
+| GL4ES + GLU ARM64 compile | Passed |
+| PLIB Android/X11 compatibility | Fix committed; full native CI retest pending |
+| Full Speed Dreams engine ARM64 compile | Pending |
+| SDL Android shared entry library and modules | Pending full-engine output verification |
+| Base data and runtime module staging | Implemented; CI test pending |
+| 200-map download and checksum staging | Implemented; CI test pending |
+| Gradle APK packaging | Implemented; CI smoke test pending |
+| APK contents and ABI inspection | Workflow check implemented; pending run |
+| Install, launch and runtime module/data test | Not yet tested on a device |
+| Mali frame-time and graphics profiling | Not yet tested |
 
-## Full-engine dependency work still required
+## Visual and physics implementation boundary
 
-The current upstream engine CMake has mandatory references to PLIB, SDL2,
-SDL2_mixer, PNG/JPEG, CURL and FreeSOLID, with additional audio/network/image
-dependencies depending on selected options. The Android availability,
-configuration and link behavior of these libraries must be verified as a
-coherent ARM64 dependency set before the full engine is added to the Android
-superbuild. A GL4ES-only check is not evidence that the engine compiles.
+The 200 maps and 147 optional official content packages are real source
+content, not 200 completed renderer or physics features. The PBR shader
+prototypes are not yet wired into SSG draw calls. Normal/roughness/AO maps,
+HDRI lighting, clearcoat, wet reflections, tire temperature/wear coupling,
+and crash deformation still require implementation and runtime validation.
 
-The source tree's upstream submodule pins include:
+## Hardware targets
 
-- FreeSOLID: `2c0071923be6afb487ed4e3b84da501f0a2e7e2d`
-- Speed Dreams data: `dd1cce133c0fd94f8535803fe5fd60ed338fe401`
+- Minimum target: MediaTek Dimensity 6400.
+- Recommended target: MediaTek Dimensity 7050.
 
-They remain separate from the vendored engine snapshot.
+These are design targets, not measured compatibility claims. Optimization is
+intended to preserve visible quality and focus on culling, batching, streaming,
+mipmaps, caching and CPU/GPU frame-time reductions.

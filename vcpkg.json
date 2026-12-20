@@ -1,0 +1,34 @@
+{
+  "name": "speed-dreams-android-deps",
+  "version-string": "0.1.0",
+  "builtin-baseline": "9818f30a97c7d9a6e00fc86708cd065773d16ec8",
+  "dependencies": [
+    "cjson",
+    {
+      "name": "curl",
+      "default-features": false,
+      "features": [
+        "openssl"
+      ]
+    },
+    "enet",
+    "expat",
+    "libjpeg-turbo",
+    "libogg",
+    "libpng",
+    "libvorbis",
+    "minizip",
+    "openal-soft",
+    "plib",
+    "rhash",
+    {
+      "name": "sdl2",
+      "default-features": false
+    },
+    {
+      "name": "sdl2-mixer",
+      "default-features": false
+    },
+    "zlib"
+  ]
+}

@@ -1,20 +1,28 @@
 cmake_minimum_required(VERSION 3.22.1)
 
-project(SpeedDreamsAndroidGraphicsFoundation LANGUAGES C CXX)
+project(SpeedDreamsAndroidPort LANGUAGES C CXX)
 
 if(NOT ANDROID)
     message(FATAL_ERROR "Configure this project with the Android NDK toolchain.")
 endif()
 
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 
-# The GL4ES revision used by the Android compatibility layer is pinned. Fetching
-# it at configure time avoids a nested submodule inside the vendored engine tree.
+set(SD_ENGINE_SOURCE "${CMAKE_CURRENT_LIST_DIR}/../engine/speed-dreams-code")
+option(SD_ANDROID_BUILD_ENGINE "Build the complete Speed Dreams native engine" OFF)
+option(SD_ANDROID_ENHANCED_TRACK_MATERIALS "Enable the verified 200-map CC0 track material selector" ON)
+
+# Pinned GL4ES provides the legacy desktop GL API used by PLIB/SSG while it
+# renders through the GLES context supplied by SDL on Android.
 set(NOX11 ON CACHE BOOL "Disable X11 in GL4ES" FORCE)
 set(NOEGL ON CACHE BOOL "Use the SDL-created EGL context" FORCE)
 set(DEFAULT_ES 2 CACHE STRING "Default GL4ES backend: GLES 2" FORCE)
 set(USE_ANDROID_LOG ON CACHE BOOL "Use Android logcat" FORCE)
 set(GL4ES_AS_LIB ON CACHE BOOL "Build GL4ES as a CMake subproject" FORCE)
+set(GLX_STUBS ON CACHE BOOL "Build GLX stubs required by PLIB on Android" FORCE)
 
 include(FetchContent)
 FetchContent_Declare(
@@ -43,5 +51,49 @@ add_library(speed_dreams_glu_compat STATIC src/glu_compat.cpp)
 target_include_directories(speed_dreams_glu_compat PUBLIC "${GL4ES_INCLUDE_DIR}")
 target_link_libraries(speed_dreams_glu_compat PUBLIC GL)
 
-message(STATUS "Configured GL4ES + GLU Android graphics compatibility foundation.")
-message(STATUS "This target does not compile the full Speed Dreams engine or package an APK.")
+if(SD_ANDROID_BUILD_ENGINE)
+    if(NOT EXISTS "${SD_ENGINE_SOURCE}/CMakeLists.txt")
+        message(FATAL_ERROR "Vendored Speed Dreams engine source is missing: ${SD_ENGINE_SOURCE}")
+    endif()
+    if(NOT EXISTS "${SD_ENGINE_SOURCE}/freesolid/CMakeLists.txt")
+        message(FATAL_ERROR
+            "Pinned FreeSOLID source is missing at ${SD_ENGINE_SOURCE}/freesolid. "
+            "Fetch commit 2c0071923be6afb487ed4e3b84da501f0a2e7e2d before configuring.")
+    endif()
+
+    # First native profile: legacy SSG renderer, complete official engine
+    # modules, no desktop OSG renderer or Java TrackEditor.
+    set(SD_ASSUME_DATADIR OFF CACHE BOOL "Use the pinned Speed Dreams base-data tree" FORCE)
+    set(OPTION_OSGGRAPH OFF CACHE BOOL "Disable the desktop OSG renderer" FORCE)
+    set(OPTION_TRACKEDITOR OFF CACHE BOOL "Disable Java TrackEditor" FORCE)
+    set(OPTION_OFFICIAL_ONLY ON CACHE BOOL "Build official engine modules only" FORCE)
+    set(OPTION_CHECK_CONTENTS OFF CACHE BOOL "Do not require optional content during compile" FORCE)
+    set(OPTION_3RDPARTY_EXPAT ON CACHE BOOL "Use the pinned Android Expat package" FORCE)
+    set(OPTION_3RDPARTY_SQLITE3 OFF CACHE BOOL "Disable optional replay database" FORCE)
+    set(OPTION_TINYGLTF OFF CACHE BOOL "Disable optional TinyGLTF integration" FORCE)
+    set(OPTION_CLIENT_SERVER ON CACHE BOOL "Build the networked game modules" FORCE)
+    set(OPTION_XRANDR OFF CACHE BOOL "No XRandR on Android" FORCE)
+    set(OPTION_GLEXTPROTOTYPES OFF CACHE BOOL "Use GL4ES compatibility headers" FORCE)
+    set(OPTION_USE_MACPORTS OFF CACHE BOOL "Do not use macOS package paths" FORCE)
+
+    # PLIB/SSG and legacy renderer sources include <GL/gl.h> directly.
+    include_directories("${GL4ES_INCLUDE_DIR}")
+    if(SD_ANDROID_ENHANCED_TRACK_MATERIALS)
+        add_compile_definitions(SD_ENHANCED_TRACK_MATERIALS)
+    endif()
+    list(PREPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake")
+
+    add_subdirectory("${SD_ENGINE_SOURCE}" "${CMAKE_BINARY_DIR}/speed-dreams-engine")
+
+    # Enable the 200-entry CC0 diffuse-material catalogue in the live SSG
+    # track loader. The APK staging step provides the matching files under
+    # the game's data directory before SDL_main starts.
+    if(NOT TARGET ssggraph)
+        message(FATAL_ERROR "The Android build must include the SSG graphics module.")
+    endif()
+    target_compile_definitions(ssggraph PRIVATE SD_ENHANCED_TRACK_MATERIALS=1)
+
+    message(STATUS "Configured the complete Speed Dreams native engine for Android ARM64.")
+else()
+    message(STATUS "Configured GL4ES + GLU Android graphics foundation only.")
+endif()
