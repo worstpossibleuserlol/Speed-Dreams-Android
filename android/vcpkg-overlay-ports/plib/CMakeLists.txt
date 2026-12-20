@@ -298,13 +298,6 @@ set(ul_HEADERS
 # Create and configure the targets
 add_library(plib_fnt STATIC ${fnt_SOURCES} ${fnt_HEADERS})
 target_include_directories(plib_fnt PRIVATE src/sg src/util)
-if(ANDROID AND SD_ANDROID_GLX_COMPAT_INCLUDE)
-    # PLIB's fntTXF, pui and SSG context checks only need this GLX declaration.
-    # SDL owns the EGL context; GL4ES supplies the NOX11 stub implementation.
-    foreach(_target plib_fnt plib_pui plib_ssg)
-        target_include_directories(${_target} BEFORE PRIVATE "${SD_ANDROID_GLX_COMPAT_INCLUDE}")
-    endforeach()
-endif()
 
 add_library(plib_js STATIC ${js_SOURCES} ${js_HEADERS})
 target_include_directories(plib_js PRIVATE src/util)
@@ -342,6 +335,14 @@ add_library(plib_ssgAux STATIC ${ssgAux_SOURCES} ${ssgAux_HEADERS})
 target_include_directories(plib_ssgAux PRIVATE src/sg src/ssg src/util)
 
 add_library(plib_ul STATIC ${ul_SOURCES} ${ul_HEADERS})
+
+if(ANDROID AND SD_ANDROID_GLX_COMPAT_INCLUDE)
+    # Apply after target creation: PLIB font, UI and SSG context checks use
+    # only glXGetCurrentContext(). Avoid importing desktop X11 headers.
+    foreach(_target plib_fnt plib_pui plib_ssg)
+        target_include_directories(${_target} BEFORE PRIVATE "${SD_ANDROID_GLX_COMPAT_INCLUDE}")
+    endforeach()
+endif()
 
 # Install
 install(
