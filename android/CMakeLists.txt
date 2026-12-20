@@ -77,7 +77,7 @@ if(SD_ANDROID_BUILD_ENGINE)
     set(OPTION_USE_MACPORTS OFF CACHE BOOL "Do not use macOS package paths" FORCE)
 
     # PLIB/SSG and legacy renderer sources include <GL/gl.h> directly.
-    include_directories("${GL4ES_INCLUDE_DIR}")
+    include_directories("${GL4ES_INCLUDE_DIR}" "${CMAKE_BINARY_DIR}/speed-dreams-engine")
     if(SD_ANDROID_ENHANCED_TRACK_MATERIALS)
         add_compile_definitions(SD_ENHANCED_TRACK_MATERIALS)
     endif()
