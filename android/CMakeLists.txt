@@ -44,40 +44,57 @@ set(OPTION_GLEXTPROTOTYPES OFF CACHE BOOL "Do not use desktop GL extension proto
 set(OPTION_TRACKEDITOR OFF CACHE BOOL "Do not build desktop TrackEditor tools" FORCE)
 set(SD_ASSUME_DATADIR ON CACHE BOOL "Allow engine compilation before game data is packaged" FORCE)
 
-# Stage a curated 2K selection with all companion PBR JPG maps.
-# The legacy SSG renderer currently samples the colour/diffuse map; the normal,
-# roughness, AO and displacement maps are packaged for the later shader upgrade.
+# Stage the exact 100-material manifest as 2K diffuse maps. The legacy SSG
+# renderer consumes these maps today; PBR companion maps remain in the source
+# submodules until a shader path can sample them correctly.
 set(SD_MATERIAL_ROOT "${CMAKE_CURRENT_LIST_DIR}/../assets/vendor")
+set(SD_TEXTURE_MANIFEST "${CMAKE_CURRENT_LIST_DIR}/texture-materials.txt")
 set(SD_ENHANCED_MATERIAL_STAGE "${CMAKE_BINARY_DIR}/data/textures/sd-enhanced")
-set(SD_ENHANCED_MATERIAL_DIRS
-    "ambientcg-asphalt/Asphalt004/2K-JPG"
-    "ambientcg-painted-metal/PaintedMetal003/2K-JPG"
-    "ambientcg-tiles/Tiles005/2K-JPG"
-    "polyhaven-ground-terrain/muddy_tracks/2k"
-    "polyhaven-ground-terrain/park_dirt/2k"
-    "polyhaven-ground-terrain/rocky_gravel/2k"
-    "polyhaven-ground-terrain/mud_forest/2k"
-)
 
-foreach(material_dir IN LISTS SD_ENHANCED_MATERIAL_DIRS)
-    set(material_source_dir "${SD_MATERIAL_ROOT}/${material_dir}")
-    if(NOT IS_DIRECTORY "${material_source_dir}")
-        message(FATAL_ERROR "Missing texture submodule directory: ${material_source_dir}. Run git submodule update --init --recursive.")
+if(NOT EXISTS "${SD_TEXTURE_MANIFEST}")
+    message(FATAL_ERROR "Missing texture manifest: ${SD_TEXTURE_MANIFEST}")
+endif()
+
+file(STRINGS "${SD_TEXTURE_MANIFEST}" SD_TEXTURE_MANIFEST_LINES REGEX "^[^#].*")
+list(LENGTH SD_TEXTURE_MANIFEST_LINES SD_TEXTURE_MANIFEST_COUNT)
+if(NOT SD_TEXTURE_MANIFEST_COUNT EQUAL 100)
+    message(FATAL_ERROR "Expected 100 texture manifest entries, found ${SD_TEXTURE_MANIFEST_COUNT}")
+endif()
+
+set(SD_STAGED_MATERIAL_COUNT 0)
+foreach(material_entry IN LISTS SD_TEXTURE_MANIFEST_LINES)
+    string(REPLACE "|" ";" material_fields "${material_entry}")
+    list(LENGTH material_fields material_field_count)
+    if(NOT material_field_count EQUAL 4)
+        message(FATAL_ERROR "Malformed texture manifest entry: ${material_entry}")
     endif()
 
-    file(GLOB material_maps CONFIGURE_DEPENDS "${material_source_dir}/*.jpg")
-    if(NOT material_maps)
-        message(FATAL_ERROR "No JPG maps found in: ${material_source_dir}")
+    list(GET material_fields 0 material_category)
+    list(GET material_fields 1 material_vendor)
+    list(GET material_fields 2 material_name)
+    list(GET material_fields 3 material_map)
+
+    if(NOT material_category MATCHES "^(asphalt|metal|tiles|terrain)$")
+        message(FATAL_ERROR "Unknown texture category '${material_category}' in: ${material_entry}")
     endif()
 
-    foreach(material_map IN LISTS material_maps)
-        file(RELATIVE_PATH material_relative_path "${SD_MATERIAL_ROOT}" "${material_map}")
-        set(material_destination "${SD_ENHANCED_MATERIAL_STAGE}/${material_relative_path}")
-        get_filename_component(material_destination_dir "${material_destination}" DIRECTORY)
-        file(MAKE_DIRECTORY "${material_destination_dir}")
-        configure_file("${material_map}" "${material_destination}" COPYONLY)
-    endforeach()
+    set(material_source "${SD_MATERIAL_ROOT}/${material_vendor}/${material_name}/${material_map}")
+    if(NOT EXISTS "${material_source}")
+        message(FATAL_ERROR "Missing 2K diffuse asset: ${material_source}. Run git submodule update --init --recursive.")
+    endif()
+
+    file(RELATIVE_PATH material_relative_path "${SD_MATERIAL_ROOT}" "${material_source}")
+    set(material_destination "${SD_ENHANCED_MATERIAL_STAGE}/${material_relative_path}")
+    get_filename_component(material_destination_dir "${material_destination}" DIRECTORY)
+    file(MAKE_DIRECTORY "${material_destination_dir}")
+    configure_file("${material_source}" "${material_destination}" COPYONLY)
+    math(EXPR SD_STAGED_MATERIAL_COUNT "${SD_STAGED_MATERIAL_COUNT} + 1")
 endforeach()
+
+if(NOT SD_STAGED_MATERIAL_COUNT EQUAL 100)
+    message(FATAL_ERROR "Expected to stage 100 diffuse maps, staged ${SD_STAGED_MATERIAL_COUNT}")
+endif()
+message(STATUS "Staged ${SD_STAGED_MATERIAL_COUNT} enhanced 2K track materials.")
 
 install(DIRECTORY "${SD_ENHANCED_MATERIAL_STAGE}/"
         DESTINATION "data/textures/sd-enhanced")
