@@ -48,8 +48,7 @@ public final class BootstrapActivity extends Activity {
         File root = getFilesDir();
         File marker = new File(root, "speed-dreams-install-v1.complete");
         File data = new File(root, "speed-dreams-data");
-        File libs = new File(root, "speed-dreams-libs");
-        if (marker.isFile() && data.isDirectory() && libs.isDirectory()) {
+        if (marker.isFile() && data.isDirectory()) {
             launchGame();
             return;
         }
@@ -57,8 +56,6 @@ public final class BootstrapActivity extends Activity {
         try {
             runOnUiThread(() -> status.setText("Installing game data…"));
             copyAssetTree("speed-dreams-data", data);
-            runOnUiThread(() -> status.setText("Installing engine modules…"));
-            copyAssetTree("speed-dreams-libs", libs);
             File settings = new File(root, "settings");
             if (!settings.exists() && !settings.mkdirs()) {
                 throw new IOException("Cannot create settings directory.");
