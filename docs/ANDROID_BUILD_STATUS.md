@@ -2,51 +2,59 @@
 
 Updated: 20 December 2026
 
-## Completed in this integration milestone
+## Verified graphics foundation
 
-- The Android patcher now supports the project's vendored engine directory.
-  For a vendored checkout, it validates the engine revision using the exact
-  pinned commit in `docs/ENGINE_SOURCE.md`; it no longer assumes a nested
-  `.git` directory exists.
-- The Android GL4ES/GLU foundation has been moved into the mainline integration
-  branch and fetches GL4ES at a fixed commit.
-- Texture activation is opt-in and guarded by
-  `SD_ENHANCED_TRACK_MATERIALS`, so a build without the optional texture
-  payload retains its original track textures.
-- CI is configured to apply the patch to the vendored engine, verify
-  idempotence and whitespace, and compile GL4ES plus the GLU shim for
-  `arm64-v8a`.
+- Android GLES 2.0 / GL4ES initialization is integrated with the vendored
+  engine source.
+- GL4ES and the GLU compatibility shim compile for `arm64-v8a` using NDK
+  27.2.12479018.
+- The engine patcher passes source revision validation, patch application,
+  idempotence and whitespace checks.
+- CI evidence: [Android graphics foundation](https://github.com/worstpossibleuserlol/Speed-Dreams-Android/actions/runs/50593455517).
 
-## CI evidence
+## Full-engine ARM64 milestone
 
-- Successful run: [Verify Android mainline foundation](https://github.com/worstpossibleuserlol/Speed-Dreams-Android/actions/runs/50593455517)
-- The run compiled `libGL.so` and `libspeed_dreams_glu_compat.a` for Android `arm64-v8a`.
-- This result covers GL4ES and the GLU shim only; it is not a full engine build.
+A separate full-engine CMake profile, vcpkg manifest and GitHub Actions
+workflow have been added. The workflow pins the engine, GL4ES, FreeSOLID
+and vcpkg dependency registry, then attempts to compile the complete native
+engine and its official modules for Android `arm64-v8a`.
 
-## Not completed
+Pinned inputs:
+
+- Speed Dreams engine: `9a702d031fb09f946865fdcf077e9c2c4886647e`
+- GL4ES: `afa2a3466a91b6e84c284e95e7586107c4cbd869`
+- FreeSOLID: `2c0071923be6afb487ed4e3b84da501f0a2e7e2d`
+- vcpkg baseline: `9818f30a97c7d9a6e00fc86708cd065773d16ec8`
+
+The Android dependency manifest includes PLIB, SDL2, SDL2_mixer, OpenAL
+Soft, PNG/JPEG, cURL/OpenSSL, Expat, ENet, cJSON, minizip, RHash, zlib, Ogg
+and Vorbis. The Android PLIB finder bridges the library names expected by
+the engine's legacy CMake module to vcpkg's pinned PLIB archive names.
+
+## Current status
 
 | Area | Status |
 |---|---|
-| GL4ES + GLU Android ARM64 compile | **Passed** (NDK 27.2.12479018, `arm64-v8a`, API 26) |
-| Android patcher on vendored engine | **Passed**: syntax, patch application, GL4ES initializer, texture gate, idempotence and `git diff --check` |
-| Full Speed Dreams engine compile | Not yet attempted; Android dependency closure is incomplete |
-| Base game data | Separate pinned dependency; not integrated into app assets |
-| SDL Android Activity / app manifest | Not yet present |
-| Gradle APK packaging | Not yet present |
-| Device launch / touch controls / runtime profiling | Not yet tested |
+| GL4ES + GLU ARM64 compile | **Passed** |
+| Vendored-engine patcher checks | **Passed** |
+| Pinned vcpkg manifest | Added; CI install pending |
+| Android PLIB finder | Added; CI validation pending |
+| FreeSOLID pinned checkout | Workflow configured; CI validation pending |
+| Full Speed Dreams engine compile | **Not yet verified** |
+| Base game data staging | Not included in this compile-only profile |
+| SDL Android Activity / manifest | Not included |
+| Gradle APK packaging | Not included |
+| Device launch / touch controls / profiling | Not tested |
 
-## Full-engine dependency work still required
+The new workflow must pass its final output checks for the engine executable
+and the graphics, sound, simulation and legacy UI modules before this
+milestone can be marked complete. A dependency-only or GL4ES-only result
+does not count as a full engine build.
 
-The current upstream engine CMake has mandatory references to PLIB, SDL2,
-SDL2_mixer, PNG/JPEG, CURL and FreeSOLID, with additional audio/network/image
-dependencies depending on selected options. The Android availability,
-configuration and link behavior of these libraries must be verified as a
-coherent ARM64 dependency set before the full engine is added to the Android
-superbuild. A GL4ES-only check is not evidence that the engine compiles.
+## Packaging boundary
 
-The source tree's upstream submodule pins include:
-
-- FreeSOLID: `2c0071923be6afb487ed4e3b84da501f0a2e7e2d`
-- Speed Dreams data: `dd1cce133c0fd94f8535803fe5fd60ed338fe401`
-
-They remain separate from the vendored engine snapshot.
+The full-engine compile profile uses `SD_ASSUME_DATADIR=ON` to allow a
+native source build without importing the separate data repository. The
+result is not yet a launchable game. Base data, runtime library paths,
+Android Activity/manifest, Gradle packaging, controls and device testing
+remain follow-up work.
