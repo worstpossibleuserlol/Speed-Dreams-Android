@@ -274,3 +274,9 @@ their code, assets, tests and in-game evidence pass the acceptance rules above.
   documented reverse gear value is active (`_gear == -1`).
 - Reverse lights turn off outside reverse; normal tail, brake and auto-low-beam
   lighting remains controlled by its existing conditions.
+
+
+### Consistent anisotropic texture filtering
+- The SGI texture upload path now uses the same extension-checked anisotropic
+  filtering setup already used by PNG and JPEG uploads. It only applies when
+  the renderer reports support, preserving the fallback on unsupported GPUs.

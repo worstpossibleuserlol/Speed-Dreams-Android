@@ -195,3 +195,10 @@ standing-water levels; high beams remain driver controlled.
 The existing pair of reverse-light billboards is now connected to the car's
 reverse gear state. They illuminate only while `_gear == -1`; the model's
 existing two reverse slots are used without adding new mesh requirements.
+
+
+### Texture sampling consistency
+SGI texture uploads now use the same extension-checked anisotropic filtering
+path as PNG and JPEG uploads. This improves oblique-angle texture clarity for
+legacy assets without requiring the extension on devices that do not support
+it.

@@ -29,6 +29,9 @@
 
 namespace ssggraph {
 
+// Shared by the SGI, PNG and JPEG texture upload paths.
+static void doAnisotropicFiltering();
+
 int doMipMap(const char *tfname, int mipmap)
 {
     char *buf = strdup(tfname);
@@ -220,6 +223,8 @@ cgrSGIHeader::cgrSGIHeader(const char *fname, ssgTextureInfo* info)
     }
 
     loadSGI_bool = grMakeMipMaps(image, sgihdr->xsize, sgihdr->ysize, sgihdr->zsize, mipmap);
+    if (loadSGI_bool)
+        doAnisotropicFiltering();
 }
 
 bool grMakeMipMaps (GLubyte *image, int xsize, int ysize, int zsize, int mipmap)
