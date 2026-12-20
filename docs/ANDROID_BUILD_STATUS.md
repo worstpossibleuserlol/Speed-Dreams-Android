@@ -2,75 +2,68 @@
 
 Updated: 20 December 2026
 
-## Verified Android ARM64 build
+## Previously verified APK milestone
 
-The GitHub Actions run for commit `31585f88e125f23187532c62f63c3a15370d2420`
-completed successfully:
+GitHub Actions run
+[50630554464](https://github.com/worstpossibleuserlol/Speed-Dreams-Android/actions/runs/50630554464)
+successfully compiled the full Android ARM64 Speed Dreams engine, staged 27
+native libraries, validated the 200-map material manifest, assembled the
+debug APK, inspected its contents and passed APK ZIP plus 16 KB ELF alignment
+checks.
 
-- Pinned Android ARM64 vcpkg dependencies built successfully.
-- Full Speed Dreams engine configured and compiled for `arm64-v8a`.
-- Required SDL entry library, GL4ES, graphics, sound, simulation, UI and
-  Android driver modules were found and verified.
-- 27 ARM64 shared libraries were staged for the Android application.
-- The pinned base-data tree was staged at the runtime data root.
-- All 200 selected CC0 2K material entries and their available companion maps
-  were validated and staged with license texts.
-- Gradle assembled the debug APK.
-- APK inspection verified the required ARM64 libraries, the 200-material
-  manifest, package metadata, APK ZIP alignment and 16 KB ELF load-segment
-  alignment.
-- The debug APK artifact was uploaded successfully.
+Artifact:
+[ speed-dreams-android-shell-arm64 ](https://github.com/worstpossibleuserlol/Speed-Dreams-Android/actions/runs/50630554464/artifacts/17368093491)
 
-Build run:
-https://github.com/worstpossibleuserlol/Speed-Dreams-Android/actions/runs/50630554464
+## New photorealism expansion awaiting CI
 
-APK artifact:
-https://github.com/worstpossibleuserlol/Speed-Dreams-Android/actions/runs/50630554464/artifacts/17368093491
+- Per-wheel water film accumulates during rain and drains according to tyre
+  speed, tread depth and tread-drain settings.
+- Wet compound grip is blended using the accumulated film with the same load
+  and tyre-condition factors as dry grip.
+- A bounded high-speed aquaplaning penalty increases with water film and tread
+  wear.
+- First-person cockpit rain draws windshield droplets and an automatic wiper.
+- The Android first-run installer has a polished branded layout.
+- A standalone C++ weather model test covers accumulation, drying, bounds and
+  aquaplaning relationships.
+- A secure official-content installer now extracts the verified 73 car and
+  74 track archives into the runtime cars/tracks roots and records license
+  provenance. The Android workflow downloads and stages those packs.
 
-The artifact is named `speed-dreams-android-shell-arm64` and is retained by
-GitHub Actions until 3 January 2027. The APK inside the artifact is
-`app-debug.apk`.
-
-## Material and content scope
-
-The 200 selected materials are CC0 2K diffuse maps across asphalt, painted
-metal, tiles, terrain, stone, concrete, plastic, fabric and wood. The SSG
-AC3D loader has a deterministic category-aware diffuse-map selector for
-environment surfaces. It keeps vehicle-specific artwork mappings untouched.
-Companion normal, roughness, AO, metalness and packed ARM maps are staged where
-available, but are not all consumed by a completed multi-channel PBR renderer.
-
-The official content importer separately verified 147 optional packages:
-73 cars and 74 tracks. They are available in a separate Actions artifact and
-are not all embedded in this APK. The base Speed Dreams data submodule is
-staged in the debug app.
-
-The PBR shader files remain prototypes rather than a fully integrated SSG PBR
-pipeline. HDRI lighting, clearcoat, wet reflections, tyre temperature/wear
-coupling and deformable crash damage still need implementation and runtime
-validation. The 200 material entries must not be described as 200 drivable
-cars or 200 completed graphics/physics features.
+The new changes are not build-verified until the latest PR workflow completes.
+The earlier APK artifact predates these additions and does not contain the
+new weather behavior or the newly integrated official content packages.
 
 ## Remaining validation
 
 | Area | Status |
 |---|---|
-| Android ARM64 dependency build | Passed |
-| Full Speed Dreams engine compile | Passed |
-| Required native module checks | Passed |
-| Base game-data and material staging | Passed |
-| Debug Gradle APK build | Passed |
-| APK contents and 200-material manifest | Passed |
-| APK ZIP and ELF 16 KB alignment | Passed |
-| Device install and first launch | Not yet tested on a physical device |
-| In-game track rendering / driving session | Not yet tested on a physical device |
-| Mali frame-time, thermal and graphics profiling | Not yet tested |
+| Android ARM64 dependency and engine compile | Passed in earlier build; rerunning for new changes |
+| Dynamic wet-surface unit tests | Pending new CI |
+| Official car/track archive extraction and license manifest | Pending new CI |
+| APK build with expanded official content | Pending new CI |
+| Physical-device install and first launch | Not yet tested |
+| In-game wet session and windshield/wiper visual check | Not yet tested |
+| Mali frame-time, memory and thermal profiling | Not yet tested |
+| PBR normal/roughness/AO/metalness renderer integration | Not implemented |
+| Real-time environment reflections and advanced shadow integration | Not implemented |
+| Deformable body panels and persistent crash damage | Not implemented |
+
+## Material and resolution scope
+
+The current APK milestone includes 200 selected CC0 2K diffuse materials and
+available companion maps. The runtime SSG selector currently chooses diffuse
+maps; companion PBR channels are not yet fully consumed by the renderer.
+
+12K+ source textures are reserved for selected hero assets and close-up
+surfaces. They require a streaming/mipmap/memory strategy and must not all be
+resident at once. Upscaled lower-resolution files are not to be described as
+native 12K assets.
 
 ## Hardware targets
 
 - Minimum target: MediaTek Dimensity 6400.
 - Recommended target: MediaTek Dimensity 7050.
 
-These remain project targets, not measured compatibility claims. The debug
-APK is build-verified, but physical-device launch, gameplay and sustained
-performance have not yet been verified.
+These are design targets, not measured compatibility claims. The earlier APK
+was build-verified but has not been installed or profiled on a physical device.
