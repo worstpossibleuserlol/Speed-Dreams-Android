@@ -17,6 +17,7 @@
  ***************************************************************************/
 
 #include <portability.h> // snprintf
+#include <cmath>
 
 #include <glfeatures.h>
 #include <robottools.h> //RELAXATION
