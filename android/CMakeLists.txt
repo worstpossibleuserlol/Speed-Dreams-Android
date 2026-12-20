@@ -2,6 +2,8 @@ cmake_minimum_required(VERSION 3.22.1)
 
 project(SpeedDreamsAndroidPort LANGUAGES C CXX)
 
+include(GNUInstallDirs)
+
 if(NOT ANDROID)
     message(FATAL_ERROR "Configure this directory with the Android NDK toolchain.")
 endif()
@@ -97,6 +99,6 @@ endif()
 message(STATUS "Staged ${SD_STAGED_MATERIAL_COUNT} enhanced 2K track materials.")
 
 install(DIRECTORY "${SD_ENHANCED_MATERIAL_STAGE}/"
-        DESTINATION "data/textures/sd-enhanced")
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/games/speed-dreams-2/textures/sd-enhanced")
 
 add_subdirectory("${SD_ENGINE_SOURCE}" "${CMAKE_BINARY_DIR}/speed-dreams-engine")
