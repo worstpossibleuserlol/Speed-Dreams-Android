@@ -38,7 +38,7 @@ class SmokeParticleGuardTests(unittest.TestCase):
         fire_timer = body.index("timeFire[index]")
         self.assertLess(guard, wheel_timer)
         self.assertLess(guard, fire_timer)
-        self.assertIn("!timeSmoke || !timeFire || !smokeList", body)
+        self.assertIn("!timeSmoke || !timeFire ||\n        !smokeList", body)
 
     def test_missing_surface_and_track_data_are_safe(self):
         body = self.body("grAddSmoke(tCarElt *car, const double t)", "/**")
