@@ -8,6 +8,9 @@ DATA_DEST="${ASSET_ROOT}/speed-dreams-data"
 
 [[ -d "${DATA_SOURCE}/data" ]] || { echo "Pinned base data missing: ${DATA_SOURCE}/data" >&2; exit 2; }
 [[ -d "${BUILD_DIR}" ]] || { echo "Native build output missing: ${BUILD_DIR}" >&2; exit 2; }
+rm -rf "${DATA_DEST}"
+mkdir -p "${DATA_DEST}"
+cp -a "${DATA_SOURCE}/data/." "${DATA_DEST}/"
 for required in cars tracks drivers config data; do
     [[ -d "${DATA_DEST}/${required}" ]] || {
         echo "Base-data install root is missing ${required}/ after staging." >&2
@@ -15,9 +18,6 @@ for required in cars tracks drivers config data; do
     }
 done
 
-rm -rf "${DATA_DEST}"
-mkdir -p "${DATA_DEST}"
-cp -a "${DATA_SOURCE}/data/." "${DATA_DEST}/"
 TEXTURE_DEST="${DATA_DEST}/textures"
 mkdir -p "${TEXTURE_DEST}"
 
