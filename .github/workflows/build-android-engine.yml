@@ -57,6 +57,7 @@ jobs:
         run: |
           python -m py_compile android/download-materials.py
           python android/download-materials.py --validate-only
+          python android/download-materials.py --validate-source-maps
 
       - name: Verify and patch vendored engine source
         run: |
