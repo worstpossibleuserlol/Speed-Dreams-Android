@@ -32,6 +32,7 @@
 #include "grutil.h"
 #include "grSky.h"
 #include "grbackground.h"
+#include "sky_fog.h"
 #include "grMoonpos.h"
 
 namespace ssggraph {
@@ -947,9 +948,10 @@ grPreDrawSky(tSituation* s, float fogStart, float fogEnd, class cGrCamera *cam)
     //static const double sqrt_m_log01 = sqrt( m_log01 );
     GLbitfield clear_mask = 0;
 
-    if (grSkyDomeDistance )
+    if (grSkyDomeDistance && TheSky)
     {
-        const GLfloat fog_exp2_density = sqrt_m_log01 / TheSky->getVisibility();
+        const GLfloat fog_exp2_density = (GLfloat)sdskyfog::fogDensity(
+            TheSky->getVisibility(), sqrt_m_log01);
         glEnable(GL_FOG);
         //glFogf(GL_FOG_START, fogStart);
         //glFogf(GL_FOG_END, fogEnd);

@@ -305,3 +305,12 @@ their code, assets, tests and in-game evidence pass the acceptance rules above.
 - A completion marker is accepted only when the installed game-data root
   contains cars, tracks, drivers, config and data directories. The same
   directory checks run before writing the marker after a new extraction.
+
+
+### Safe sky-fog calculation
+- Exponential sky fog now clamps invalid or extreme visibility and density
+  inputs before passing them to OpenGL.
+- The sky pre-draw path also checks that the dynamic sky object exists before
+  reading its visibility or updating its position.
+- Regression coverage includes zero, negative, NaN, infinite and very large
+  visibility values.

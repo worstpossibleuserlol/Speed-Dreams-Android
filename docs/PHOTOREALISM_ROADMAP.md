@@ -224,3 +224,10 @@ private storage before unpacking, and verifies the expected game-data folder
 layout before creating or accepting the install marker. This avoids competing
 extractors and prevents a partially staged directory from being treated as a
 complete installation.
+
+
+### Sky fog stability
+The dynamic-sky fog pass now checks its sky object before use and computes
+GL_EXP2 density through a finite, bounded helper. Zero, negative, non-finite
+and extreme visibility values cannot pass an invalid density into the GL
+state.
