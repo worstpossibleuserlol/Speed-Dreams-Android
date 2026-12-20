@@ -54,7 +54,7 @@ for required in \
     "${ABI_LIBS}/dandroid.so"; do
     [[ -s "${required}" ]] || { echo "Missing installed native library: ${required}" >&2; exit 4; }
 done
-python3 - "${DATA_DEST}/sd-enhanced/MANIFEST.json" "${DATA_DEST}" <<'PY'
+python3 - "${DATA_DEST}/data/textures/sd-enhanced/MANIFEST.json" "${DATA_DEST}/data/textures" <<'PY'
 import json
 import pathlib
 import sys
