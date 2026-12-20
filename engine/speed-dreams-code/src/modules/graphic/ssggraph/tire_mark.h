@@ -21,7 +21,8 @@ inline double colorMultiplier(double waterFilm)
 
 inline double skidOpacity(double dryOpacity, double waterFilm)
 {
-    return clampUnit(dryOpacity) * (1.0 + 0.15 * clampUnit(waterFilm));
+    return clampUnit(clampUnit(dryOpacity) *
+                     (1.0 + 0.15 * clampUnit(waterFilm)));
 }
 
 } // namespace sdtire_mark
