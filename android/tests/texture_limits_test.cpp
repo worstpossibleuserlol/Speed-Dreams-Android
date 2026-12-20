@@ -9,7 +9,8 @@ int main()
     using namespace sdtexture;
     assert(isSafeDecodedImage(2048, 2048, 4));
     assert(isSafeDecodedImage(8192, 8192, 1));
-    assert(!isSafeDecodedImage(8192, 8192, 4));
+    assert(isSafeDecodedImage(8192, 8192, 4));
+    assert(!isSafeDecodedImage(16384, 8192, 4));
     assert(!isSafeDecodedImage(0, 2048, 4));
     assert(!isSafeDecodedImage(2048, -1, 4));
     assert(!isSafeDecodedImage(2048, 2048, 0));
