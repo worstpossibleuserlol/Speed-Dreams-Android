@@ -264,7 +264,7 @@ void cGrRain::drawWindshieldEffects(int rain, double rain_norm, double hspeed)
     glMatrixMode(GL_PROJECTION);
     glPushMatrix();
     glLoadIdentity();
-    glOrthof(-1.0f, 1.0f, -1.0f, 1.0f, -1.0f, 1.0f);
+    glOrtho(-1.0f, 1.0f, -1.0f, 1.0f, -1.0f, 1.0f);
     glMatrixMode(GL_MODELVIEW);
     glPushMatrix();
     glLoadIdentity();
