@@ -165,7 +165,7 @@ def download_map(
         "sd-enhanced",
         str(row["vendor"]),
         str(row["material"]),
-        *relative_path.parts[1:],
+        *relative_path.parts,
     )
     destination.parent.mkdir(parents=True, exist_ok=True)
 
