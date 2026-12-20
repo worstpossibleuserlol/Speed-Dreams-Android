@@ -1,0 +1,55 @@
+[submodule "assets/vendor/ambientcg-asphalt"]
+	path = assets/vendor/ambientcg-asphalt
+	url = https://github.com/zuujis-cc0/ambientcg-materials-asphalt.git
+
+[submodule "assets/vendor/polyhaven-ground-terrain"]
+	path = assets/vendor/polyhaven-ground-terrain
+	url = https://github.com/zuujis-cc0/polyhaven-textures-ground-and-terrain-4.git
+
+[submodule "assets/vendor/ambientcg-painted-metal"]
+	path = assets/vendor/ambientcg-painted-metal
+	url = https://github.com/zuujis-cc0/ambientcg-materials-painted-metal.git
+
+[submodule "assets/vendor/ambientcg-tiles"]
+	path = assets/vendor/ambientcg-tiles
+	url = https://github.com/zuujis-cc0/ambientcg-materials-tiles.git
+
+[submodule "assets/vendor/polyhaven-stone"]
+	path = assets/vendor/polyhaven-stone
+	url = https://github.com/zuujis-cc0/polyhaven-textures-stone-4.git
+
+[submodule "assets/vendor/ambientcg-concrete"]
+	path = assets/vendor/ambientcg-concrete
+	url = https://github.com/zuujis-cc0/ambientcg-materials-concrete.git
+
+[submodule "assets/vendor/ambientcg-plastic"]
+	path = assets/vendor/ambientcg-plastic
+	url = https://github.com/zuujis-cc0/ambientcg-materials-plastic.git
+
+[submodule "assets/vendor/ambientcg-fabric"]
+	path = assets/vendor/ambientcg-fabric
+	url = https://github.com/zuujis-cc0/ambientcg-materials-fabric.git
+
+[submodule "assets/vendor/ambientcg-wood"]
+	path = assets/vendor/ambientcg-wood
+	url = https://github.com/zuujis-cc0/ambientcg-materials-wood.git
+
+[submodule "assets/vendor/polyhaven-hdri-pure-skies"]
+	path = assets/vendor/polyhaven-hdri-pure-skies
+	url = https://github.com/zuujis-cc0/polyhaven-hdris-pure-skies.git
+
+[submodule "assets/vendor/polyhaven-hdri-studio"]
+	path = assets/vendor/polyhaven-hdri-studio
+	url = https://github.com/zuujis-cc0/polyhaven-hdris-studio.git
+
+[submodule "assets/vendor/polyhaven-hdri-fields-countryside"]
+	path = assets/vendor/polyhaven-hdri-fields-countryside
+	url = https://github.com/zuujis-cc0/polyhaven-hdris-fields-and-countryside.git
+
+[submodule "assets/vendor/spectral-gt-rs"]
+	path = assets/vendor/spectral-gt-rs
+	url = https://github.com/JaronKBragg7337/spectral-gt-rs.git
+
+[submodule "assets/vendor/speed-dreams-data"]
+	path = assets/vendor/speed-dreams-data
+	url = https://forge.a-lec.org/speed-dreams/speed-dreams-data.git
