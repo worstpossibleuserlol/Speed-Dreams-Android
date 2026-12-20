@@ -1,0 +1,91 @@
+name: Build optional Poly Haven high-resolution asset pack
+
+on:
+  push:
+    branches:
+      - graphics/photorealism-expansion-1000
+    paths:
+      - .github/workflows/build-polyhaven-highres.yml
+      - assets/polyhaven/**
+      - tools/import_polyhaven_assets.py
+      - tools/tests/test_polyhaven_highres_importer.py
+  pull_request:
+    branches:
+      - main
+    paths:
+      - .github/workflows/build-polyhaven-highres.yml
+      - assets/polyhaven/**
+      - tools/import_polyhaven_assets.py
+      - tools/tests/test_polyhaven_highres_importer.py
+  workflow_dispatch:
+    inputs:
+      download:
+        description: Download and bundle the 8K/16K source maps (large artifact)
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: polyhaven-highres-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  validate-and-optionally-bundle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Test high-resolution importer
+        run: |
+          python -m py_compile tools/import_polyhaven_assets.py
+          python -m unittest discover -s tools/tests -p 'test_polyhaven_highres_importer.py' -v
+
+      - name: Resolve live Poly Haven metadata and verify native tiers
+        run: |
+          python tools/import_polyhaven_assets.py \
+            --selection assets/polyhaven/highres-selection.json \
+            --manifest-output build/polyhaven-highres-manifest.json
+
+      - name: Install Zstandard
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.download }}
+        run: sudo apt-get update && sudo apt-get install --yes zstd
+
+      - name: Download and verify selected 8K/16K maps
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.download }}
+        run: |
+          python tools/import_polyhaven_assets.py \
+            --selection assets/polyhaven/highres-selection.json \
+            --output-dir build/polyhaven-highres \
+            --manifest-output build/polyhaven-highres/polyhaven-highres-manifest.json \
+            --download
+          find build/polyhaven-highres -type f -print0 | sort -z | \
+            xargs -0 sha256sum > build/polyhaven-highres/SHA256SUMS
+          tar --zstd -I 'zstd -T0 -5' \
+            -cf build/polyhaven-highres-source-pack.tar.zst \
+            -C build polyhaven-highres
+          sha256sum build/polyhaven-highres-source-pack.tar.zst \
+            > build/polyhaven-highres-source-pack.tar.zst.sha256
+          du -h build/polyhaven-highres-source-pack.tar.zst
+
+      - name: Upload optional high-resolution source pack
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.download }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: speed-dreams-polyhaven-8k-16k-source-pack
+          path: |
+            build/polyhaven-highres-source-pack.tar.zst
+            build/polyhaven-highres-source-pack.tar.zst.sha256
+            build/polyhaven-highres/polyhaven-highres-manifest.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
