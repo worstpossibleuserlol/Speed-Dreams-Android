@@ -142,6 +142,10 @@ ENDIF()
 CONFIGURE_FILE(${CMAKE_CURRENT_SOURCE_DIR}/cmake/config.h.in.cmake
                ${CMAKE_CURRENT_BINARY_DIR}/config.h)
 
+# Every engine target needs the generated config.h from this engine build tree.
+# CMAKE_BINARY_DIR belongs to the outer Android superbuild and is not this path.
+INCLUDE_DIRECTORIES(${CMAKE_CURRENT_BINARY_DIR})
+
 # Generate DOxygen configuration file
 CONFIGURE_FILE(${CMAKE_CURRENT_SOURCE_DIR}/cmake/doxygenconfig.in.cmake
                ${CMAKE_CURRENT_BINARY_DIR}/doxygen_config @ONLY)
