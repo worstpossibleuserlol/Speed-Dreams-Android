@@ -202,3 +202,10 @@ SGI texture uploads now use the same extension-checked anisotropic filtering
 path as PNG and JPEG uploads. This improves oblique-angle texture clarity for
 legacy assets without requiring the extension on devices that do not support
 it.
+
+
+### Water-film telemetry interface
+Per-wheel water film is now carried through the public car telemetry structure.
+It is initialized during wheel setup and refreshed every simulation update.
+The graphics HUD consumes the public accessor, keeping simulation-private
+wheel state out of the renderer.

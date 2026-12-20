@@ -147,6 +147,7 @@ void SimWheelConfig(tCar *car, int index)
     wheel->mu             = GfParmGetNum(hdle, WheelSect[index], PRM_MU, (char*)NULL, 1.0f);
 	wheel->muWet = GfParmGetNum(hdle, WheelSect[index], PRM_MUWET, (char*)NULL, 1.0f);
     wheel->surfaceWater = 0.0;
+    carElt->_tyreWaterFilm(index) = wheel->surfaceWater;
 
 	if (car->features & FEAT_COMPOUNDS && car->options->compounds)
 	{
@@ -655,6 +656,7 @@ void SimWheelUpdateForce(tCar *car, int index)
     wheel->surfaceWater = sdweather::updateWaterFilm(
         wheel->surfaceWater, SimRain / 3.0, v,
         wheel->treadDepth, wheel->tireTreadDrainFactor, SimDeltaTime);
+    car->carElt->_tyreWaterFilm(index) = wheel->surfaceWater;
 
     // slip angle ? from [0 =  means the tire is going straight ahead (no slip)]
     //              to   [3-6 = there is slip]

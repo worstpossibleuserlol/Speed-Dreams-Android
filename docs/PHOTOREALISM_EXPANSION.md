@@ -280,3 +280,11 @@ their code, assets, tests and in-game evidence pass the acceptance rules above.
 - The SGI texture upload path now uses the same extension-checked anisotropic
   filtering setup already used by PNG and JPEG uploads. It only applies when
   the renderer reports support, preserving the fallback on unsupported GPUs.
+
+
+### Public per-wheel water-film telemetry
+- The simulator now exports each wheel's contact-patch water film through the
+  public car interface, initialized at wheel setup and refreshed after every
+  water-film physics update.
+- The HUD reads the public telemetry accessor rather than reaching into
+  simulation-private wheel structures.

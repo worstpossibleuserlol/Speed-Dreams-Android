@@ -332,6 +332,7 @@ typedef struct {
     tdble         temp_opt;                       /**< optimal tire temperature */
     tdble         condition;      	            /**< tire condition, between 0 and 1 */
     tdble         treadDepth;     	            /**< tread depth, between 0 and 1 */
+    tdble         surfaceWater;  	            /**< tyre contact-patch water film, between 0 and 1 */
     tdble         slipNorm; 		                /**< normalized slip, the variable of Magic Formula */
     tdble         slipOpt;		                /**< the value of slipNorm giving maximal grip */
     tdble         slipSide;
@@ -363,6 +364,7 @@ typedef struct {
 #define _tyreT_opt(i)           priv.wheel[i].temp_opt
 #define _tyreCondition(i)       priv.wheel[i].condition
 #define _tyreTreadDepth(i)      priv.wheel[i].treadDepth
+#define _tyreWaterFilm(i)       priv.wheel[i].surfaceWater
 #define _tyreEffMu(i)           priv.wheel[i].effectiveMu
 #define _tyreCurrentPressure(i)     priv.wheel[i].currentPressure
 #define _tyreCompound(i)        priv.wheel[i].compound
