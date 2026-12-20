@@ -128,7 +128,7 @@ jobs:
           set -euo pipefail
           main_library="$(find build/android-engine-arm64 -type f -name 'libmain.so' -print -quit)"
           test -n "$main_library"
-          for module in libGL.so ssggraph.so snddefault.so simuv5.so legacymenu.so; do
+          for module in libGL.so ssggraph.so snddefault.so simuv5.so legacymenu.so dandroid.so; do
             find build/android-engine-arm64 -type f -name "$module" -print -quit | grep -q .
           done
           echo "SDL Android entry library: $main_library"
