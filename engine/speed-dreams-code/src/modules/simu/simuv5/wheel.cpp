@@ -18,6 +18,7 @@
 
 #include <tgf.h>
 #include "sim.h"
+#include "weather_surface.h"
 
 static const char *WheelSect[4] = {SECT_FRNTRGTWHEEL, SECT_FRNTLFTWHEEL, SECT_REARRGTWHEEL, SECT_REARLFTWHEEL};
 static const char *SuspSect[4] = {SECT_FRNTRGTSUSP, SECT_FRNTLFTSUSP, SECT_REARRGTSUSP, SECT_REARLFTSUSP};
@@ -145,6 +146,7 @@ void SimWheelConfig(tCar *car, int index)
     tireratio             = GfParmGetNum(hdle, WheelSect[index], PRM_TIRERATIO, (char*)NULL, 0.75f);
     wheel->mu             = GfParmGetNum(hdle, WheelSect[index], PRM_MU, (char*)NULL, 1.0f);
 	wheel->muWet = GfParmGetNum(hdle, WheelSect[index], PRM_MUWET, (char*)NULL, 1.0f);
+    wheel->surfaceWater = 0.0;
 
 	if (car->features & FEAT_COMPOUNDS && car->options->compounds)
 	{
@@ -647,6 +649,12 @@ void SimWheelUpdateForce(tCar *car, int index)
     v2 = wheel->bodyVel.x * wheel->bodyVel.x + wheel->bodyVel.y * wheel->bodyVel.y;
     v = sqrt(v2);
 
+    // Accumulate and drain a per-wheel water film. Unlike the old instant
+    // SimRain blend, this gives standing water time to build and dry out.
+    wheel->surfaceWater = sdweather::updateWaterFilm(
+        wheel->surfaceWater, SimRain / 3.0, v,
+        wheel->treadDepth, wheel->tireTreadDrainFactor, SimDeltaTime);
+
     // slip angle ? from [0 =  means the tire is going straight ahead (no slip)]
     //              to   [3-6 = there is slip]
     if (v < 0.000001f)
@@ -747,12 +755,15 @@ void SimWheelUpdateForce(tCar *car, int index)
 		mu *= tireCond;
 	}*/
 
-	// wet weather mu modifier
-	// using SimRain is incorrect for surface wetness, so this should be changed
-	if (car->features & FEAT_COMPOUNDS)
-	{
-		mu += ((SimRain / 3)*(wheel->muWet - wheel->mu));
-	}
+    // Blend dry and wet compound grip using accumulated contact-patch
+    // water, then apply a bounded high-speed aquaplaning penalty.
+    if (car->features & FEAT_COMPOUNDS)
+    {
+        mu += sdweather::clampUnit(wheel->surfaceWater) * (wheel->muWet - wheel->mu);
+    }
+    mu *= sdweather::aquaplaningGripFactor(
+        wheel->surfaceWater, wheel->treadDepth, v);
+
 
     F *= wheel->forces.z * mu * wheel->trkPos.seg->surface->kFriction * (1.0f + 0.05f * sin((-wheel->staticPos.ax + camberDelta) * 18.0f));	/* coeff */
 
