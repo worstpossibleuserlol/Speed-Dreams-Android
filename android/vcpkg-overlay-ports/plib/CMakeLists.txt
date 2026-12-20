@@ -299,8 +299,11 @@ set(ul_HEADERS
 add_library(plib_fnt STATIC ${fnt_SOURCES} ${fnt_HEADERS})
 target_include_directories(plib_fnt PRIVATE src/sg src/util)
 if(ANDROID AND SD_ANDROID_GLX_COMPAT_INCLUDE)
-    # fntTXF only uses glXGetCurrentContext. Avoid desktop X11 headers.
-    target_include_directories(plib_fnt BEFORE PRIVATE "${SD_ANDROID_GLX_COMPAT_INCLUDE}")
+    # PLIB's fntTXF, pui and SSG context checks only need this GLX declaration.
+    # SDL owns the EGL context; GL4ES supplies the NOX11 stub implementation.
+    foreach(_target plib_fnt plib_pui plib_ssg)
+        target_include_directories(${_target} BEFORE PRIVATE "${SD_ANDROID_GLX_COMPAT_INCLUDE}")
+    endforeach()
 endif()
 
 add_library(plib_js STATIC ${js_SOURCES} ${js_HEADERS})
