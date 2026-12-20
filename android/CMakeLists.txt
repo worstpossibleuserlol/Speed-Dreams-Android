@@ -44,4 +44,42 @@ set(OPTION_GLEXTPROTOTYPES OFF CACHE BOOL "Do not use desktop GL extension proto
 set(OPTION_TRACKEDITOR OFF CACHE BOOL "Do not build desktop TrackEditor tools" FORCE)
 set(SD_ASSUME_DATADIR ON CACHE BOOL "Allow engine compilation before game data is packaged" FORCE)
 
+# Stage a curated 2K selection with all companion PBR JPG maps.
+# The legacy SSG renderer currently samples the colour/diffuse map; the normal,
+# roughness, AO and displacement maps are packaged for the later shader upgrade.
+set(SD_MATERIAL_ROOT "${CMAKE_CURRENT_LIST_DIR}/../assets/vendor")
+set(SD_ENHANCED_MATERIAL_STAGE "${CMAKE_BINARY_DIR}/data/textures/sd-enhanced")
+set(SD_ENHANCED_MATERIAL_DIRS
+    "ambientcg-asphalt/Asphalt004/2K-JPG"
+    "ambientcg-painted-metal/PaintedMetal003/2K-JPG"
+    "ambientcg-tiles/Tiles005/2K-JPG"
+    "polyhaven-ground-terrain/muddy_tracks/2k"
+    "polyhaven-ground-terrain/park_dirt/2k"
+    "polyhaven-ground-terrain/rocky_gravel/2k"
+    "polyhaven-ground-terrain/mud_forest/2k"
+)
+
+foreach(material_dir IN LISTS SD_ENHANCED_MATERIAL_DIRS)
+    set(material_source_dir "${SD_MATERIAL_ROOT}/${material_dir}")
+    if(NOT IS_DIRECTORY "${material_source_dir}")
+        message(FATAL_ERROR "Missing texture submodule directory: ${material_source_dir}. Run git submodule update --init --recursive.")
+    endif()
+
+    file(GLOB material_maps CONFIGURE_DEPENDS "${material_source_dir}/*.jpg")
+    if(NOT material_maps)
+        message(FATAL_ERROR "No JPG maps found in: ${material_source_dir}")
+    endif()
+
+    foreach(material_map IN LISTS material_maps)
+        file(RELATIVE_PATH material_relative_path "${SD_MATERIAL_ROOT}" "${material_map}")
+        set(material_destination "${SD_ENHANCED_MATERIAL_STAGE}/${material_relative_path}")
+        get_filename_component(material_destination_dir "${material_destination}" DIRECTORY)
+        file(MAKE_DIRECTORY "${material_destination_dir}")
+        configure_file("${material_map}" "${material_destination}" COPYONLY)
+    endforeach()
+endforeach()
+
+install(DIRECTORY "${SD_ENHANCED_MATERIAL_STAGE}/"
+        DESTINATION "data/textures/sd-enhanced")
+
 add_subdirectory("${SD_ENGINE_SOURCE}" "${CMAKE_BINARY_DIR}/speed-dreams-engine")
