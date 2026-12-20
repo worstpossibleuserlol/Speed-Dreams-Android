@@ -371,7 +371,7 @@ def main() -> int:
         text,
         "IF(OPENGL_FOUND)\n    TARGET_LINK_LIBRARIES(tgfclient ${OPENGL_LIBRARY})\nENDIF(OPENGL_FOUND)",
         "IF(OPENGL_FOUND)\n    TARGET_LINK_LIBRARIES(tgfclient ${OPENGL_LIBRARY})\nENDIF(OPENGL_FOUND)\n\n"
-        "IF(ANDROID)\n    target_link_libraries(tgfclient PRIVATE speed_dreams_glu_compat)\nENDIF()",
+        "IF(ANDROID)\n    target_link_libraries(tgfclient speed_dreams_glu_compat)\nENDIF()",
     )
     staged[path] = text
 
@@ -664,7 +664,7 @@ bool grssgLoaderOptions::textureMapping() const"""
         text,
         "    grssgSetCurrentOptions(&options);",
         "#if defined(__ANDROID__) && defined(SD_ENHANCED_TRACK_MATERIALS)\n"
-        "    // Enable only when the optional 100-map payload is staged with the app.\n"
+        "    // Enable only when the optional 200-map payload is staged with the app.\n"
         "    options.enableEnhancedTrackMaterials();\n"
         "#endif\n\n"
         "    grssgSetCurrentOptions(&options);",
@@ -675,6 +675,12 @@ bool grssgLoaderOptions::textureMapping() const"""
     # library and invokes SDL_main; JNI_OnLoad is retained from static SDL2.
     path = engine / "src/main/CMakeLists.txt"
     text = path.read_text(encoding="utf-8")
+    text = replace_exact(
+        path,
+        text,
+        "configure_file(${CMAKE_SOURCE_DIR}/cmake/${PROJECT_NAME}.rc.in.cmake\n\t\t${CMAKE_CURRENT_BINARY_DIR}/${PROJECT_NAME}.rc)",
+        "configure_file(${CMAKE_CURRENT_LIST_DIR}/../../cmake/${PROJECT_NAME}.rc.in.cmake\n\t\t${CMAKE_CURRENT_BINARY_DIR}/${PROJECT_NAME}.rc)",
+    )
     text = replace_exact(
         path,
         text,
@@ -693,6 +699,12 @@ bool grssgLoaderOptions::textureMapping() const"""
         text,
         "IF(UNIX)\n    SD_INSTALL_FILES(MAN",
         "IF(UNIX AND NOT ANDROID)\n    SD_INSTALL_FILES(MAN",
+    )
+    text = replace_exact(
+        path,
+        text,
+        "ENDIF(UNIX)\n\nSD_INSTALL_FILES(BIN TARGETS ${_TARGET_NAME})",
+        "ENDIF(UNIX AND NOT ANDROID)\n\nSD_INSTALL_FILES(BIN TARGETS ${_TARGET_NAME})",
     )
     staged[path] = text
 
