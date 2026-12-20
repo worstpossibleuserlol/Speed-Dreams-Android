@@ -295,3 +295,13 @@ their code, assets, tests and in-game evidence pass the acceptance rules above.
   red, green and blue sun-colour components for ambient, diffuse and specular
   scene light. This removes an unintended red-channel tint during heavy
   cloud or reduced-visibility conditions.
+
+
+### Installer storage and completion checks
+- Install retries are serialized so a fast double tap cannot start two
+  simultaneous extraction workers against the same staging directory.
+- The installer checks available private storage against the pre-scanned
+  expansion size plus a 128 MiB safety margin before extracting.
+- A completion marker is accepted only when the installed game-data root
+  contains cars, tracks, drivers, config and data directories. The same
+  directory checks run before writing the marker after a new extraction.

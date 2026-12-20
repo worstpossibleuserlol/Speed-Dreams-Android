@@ -216,3 +216,11 @@ The overcast/low-visibility lighting path now reads matching RGB components
 for ambient, diffuse and specular sunlight rather than reusing the red channel
 for all three. This preserves the intended sky and environment colour under
 heavy cloud cover and reduced visibility.
+
+
+### Installer resource and completion validation
+The Android bootstrap now blocks concurrent retry workers, checks available
+private storage before unpacking, and verifies the expected game-data folder
+layout before creating or accepting the install marker. This avoids competing
+extractors and prevents a partially staged directory from being treated as a
+complete installation.

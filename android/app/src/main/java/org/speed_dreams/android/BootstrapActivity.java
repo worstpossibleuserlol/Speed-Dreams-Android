@@ -34,6 +34,7 @@ public final class BootstrapActivity extends Activity {
     private ProgressBar progress;
     private Button retryButton;
     private Button copyPathButton;
+    private volatile boolean installRunning = false;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -143,6 +144,9 @@ public final class BootstrapActivity extends Activity {
     }
 
     private void startInstall() {
+        if (installRunning)
+            return;
+        installRunning = true;
         retryButton.setEnabled(false);
         retryButton.setVisibility(View.GONE);
         copyPathButton.setVisibility(View.GONE);
@@ -150,7 +154,17 @@ public final class BootstrapActivity extends Activity {
         progress.setProgress(0);
         status.setText("Preparing game data…");
         details.setText("Verifying the expansion archive before installation.");
-        Thread worker = new Thread(this::installRuntime, "speed-dreams-installer");
+        Thread worker = new Thread(() -> {
+            try {
+                installRuntime();
+            } finally {
+                runOnUiThread(() -> {
+                    installRunning = false;
+                    if (retryButton.getVisibility() == View.VISIBLE)
+                        retryButton.setEnabled(true);
+                });
+            }
+        }, "speed-dreams-installer");
         worker.start();
     }
 
@@ -158,7 +172,7 @@ public final class BootstrapActivity extends Activity {
         File root = getFilesDir();
         File marker = new File(root, "speed-dreams-install-v2.complete");
         File data = new File(root, "speed-dreams-data");
-        if (marker.isFile() && data.isDirectory()) {
+        if (marker.isFile() && hasCompleteGameData(data)) {
             launchGame();
             return;
         }
@@ -184,6 +198,7 @@ public final class BootstrapActivity extends Activity {
                 details.setText("Checking every file while extracting into private storage.");
             });
             extractExpansion(expansion, data);
+            validateInstalledData(data);
 
             File settings = new File(root, "settings");
             if (!settings.exists() && !settings.mkdirs()) {
@@ -208,6 +223,25 @@ public final class BootstrapActivity extends Activity {
                 retryButton.setVisibility(View.VISIBLE);
                 retryButton.setEnabled(true);
             });
+        }
+    }
+
+    private boolean hasCompleteGameData(File data) {
+        if (data == null || !data.isDirectory())
+            return false;
+        final String[] required = {"cars", "tracks", "drivers", "config", "data"};
+        for (String directory : required) {
+            if (!new File(data, directory).isDirectory())
+                return false;
+        }
+        return true;
+    }
+
+    private void validateInstalledData(File data) throws IOException {
+        final String[] required = {"cars", "tracks", "drivers", "config", "data"};
+        for (String directory : required) {
+            if (!new File(data, directory).isDirectory())
+                throw new IOException("Expansion is missing the required " + directory + "/ directory.");
         }
     }
 
@@ -277,6 +311,16 @@ public final class BootstrapActivity extends Activity {
                 expectedTotalBytes += declared;
                 if (expectedTotalBytes > 20L * 1024 * 1024 * 1024)
                     throw new IOException("Expansion exceeds the 20 GiB safety limit.");
+            }
+
+            // Refuse the install before writing if private storage cannot
+            // hold the expanded archive plus a small filesystem safety margin.
+            final long safetyMarginBytes = 128L * 1024L * 1024L;
+            final long availableBytes = staging.getUsableSpace();
+            final long requiredBytes = expectedTotalBytes + safetyMarginBytes;
+            if (availableBytes > 0 && availableBytes < requiredBytes) {
+                throw new IOException("Not enough free storage. Need at least " +
+                    formatBytes(requiredBytes) + "; available " + formatBytes(availableBytes) + ".");
             }
 
             Enumeration<? extends ZipEntry> items = zip.entries();
