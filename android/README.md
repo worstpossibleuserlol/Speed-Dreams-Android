@@ -49,8 +49,9 @@ asset submodules:
 - 30 tile and concrete materials
 - 29 ground and terrain materials
 
-CMake validates every manifest entry and stages exactly these 100 maps under
-`data/textures/sd-enhanced`. The selected diffuse payload is approximately
+CMake validates every manifest entry and stages exactly these 100 maps in the
+build tree under `data/textures/sd-enhanced`, then installs them into the
+engine's standard texture directory. The selected diffuse payload is approximately
 377.8 MiB. The loader classifies source texture filenames and uses a stable
 FNV-1a hash to choose a repeatable material variant within the matching group.
 This spreads the collection across road, barrier, pavement and terrain surfaces
@@ -67,7 +68,18 @@ displacement maps remain available in the pinned source submodules but are not
 staged or sampled by this runtime path yet. A normal-mapping/PBR shader is still
 a separate renderer task.
 
-The original `speed-dreams-data` submodule remains excluded, so this work does
-not add new car models, vehicle skins, track scenes or sky assets. It integrates
+The pinned `speed-dreams-data` submodule is now built and installed with the
+engine. It provides the game's base data and default configuration for the
+built-in Downloads menu. That menu reads the official Speed Dreams asset
+database at `https://www.speed-dreams.net/assets.json`. At the time this
+integration was checked, the feed listed **74 track packages and 92 car
+packages** (about **3.2 GiB** in total). Those optional archives are fetched by
+the game when selected; they are not copied into this Git repository or forced
+into an APK.
+
+The 100 diffuse maps are staged in the build tree under
+`data/textures/sd-enhanced` and installed at
+`${CMAKE_INSTALL_DATADIR}/games/speed-dreams-2/textures/sd-enhanced`, matching
+the engine's data directory. It integrates
 the 100 selected surface-texture maps into the existing track loader. No APK,
 native build, on-device render or visual/performance test has been produced.
