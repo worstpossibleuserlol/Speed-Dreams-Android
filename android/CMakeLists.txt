@@ -28,6 +28,8 @@ add_subdirectory("${GL4ES_SOURCE}" "${CMAKE_BINARY_DIR}/gl4es")
 set_target_properties(GL PROPERTIES OUTPUT_NAME GL SUFFIX ".so")
 
 set(GL4ES_INCLUDE_DIR "${GL4ES_SOURCE}/include" CACHE PATH "Pinned GL4ES public headers" FORCE)
+# The legacy Speed Dreams targets include <GL/gl.h> directly; GL4ES provides those headers.
+include_directories("${GL4ES_INCLUDE_DIR}")
 add_library(speed_dreams_glu_compat STATIC src/glu_compat.cpp)
 target_include_directories(speed_dreams_glu_compat PUBLIC "${GL4ES_INCLUDE_DIR}")
 target_link_libraries(speed_dreams_glu_compat PUBLIC GL)
