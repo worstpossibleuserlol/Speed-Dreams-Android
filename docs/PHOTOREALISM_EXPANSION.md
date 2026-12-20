@@ -342,3 +342,12 @@ their code, assets, tests and in-game evidence pass the acceptance rules above.
   it does not claim screen-space reflections or PBR material rendering.
 - The texture uploader now restores the previous OpenGL unpack alignment
   after successful mip upload and after a GPU proxy-size rejection.
+
+
+### Rain-streak numerical safety
+- The rain cone validates the slice count before computing angular steps and
+  caps it before any rain-position array access.
+- Streak periods are forced positive and bounded; elapsed-time phase uses a
+  finite modulo helper, and streak lengths are bounded before vertex creation.
+- Regression coverage exercises invalid clocks, zero/negative/non-finite
+  periods, and invalid streak lengths.

@@ -110,25 +110,33 @@ void cGrRain::initialize(int rain, float precipitationDensity)
 void
 cGrRain::drawCone(float baseRadius, float height, int slices, bool down, double rain_norm, double speed)
 {
+	if (slices <= 0)
+		return;
+	if (slices > MAX_RAIN_SLICE)
+		slices = MAX_RAIN_SLICE;
+
 	sgVec3 light;
-	sgAddVec3( light, fog_color, min_light );
-	float da = SG_PI * 2.0f / (float) slices;
-	// low number = faster
-	float speedf = (float)(streak_period_max - speed * streak_period_change_per_kms);
-	if( speedf < streak_period_min )
-		speedf = streak_period_min;
-	float lenf = (float)(streak_length_min + speed * streak_length_change_per_kms);
-	if( lenf > streak_length_max )
-		lenf = streak_length_max;
-    float t = fmod((float) elapsed_time, speedf) / speedf;
+	sgAddVec3(light, fog_color, min_light);
+	const double safeSpeed = sdwindshield::safeHorizontalSpeed(speed);
+	const float da = SG_PI * 2.0f / (float)slices;
+
+	// Keep the modulo period positive and finite before evaluating the streak
+	// phase. Invalid elapsed time falls back to a stable starting phase.
+	const double requestedPeriod = streak_period_max
+		- safeSpeed * sdwindshield::finiteOr(streak_period_change_per_kms, 0.0);
+	const float speedf = (float)sdwindshield::safeStreakPeriod(
+		requestedPeriod, streak_period_min);
+	const double requestedLength = streak_length_min
+		+ safeSpeed * sdwindshield::finiteOr(streak_length_change_per_kms, 0.0);
+	const float lenf = (float)sdwindshield::safeStreakLength(
+		requestedLength, streak_length_min, streak_length_max);
+    float t = (float)sdwindshield::safeStreakPhase(elapsed_time, speedf);
 	//\tab t = 0.1f;
 	if( !down )
 		t = 1.0f - t;
 	float angle = 0.0f;
 	glColor4f(1.0f, 0.6f, 0.6f, 0.9f); // XXX unneeded? overriden below
 	glBegin(GL_LINES);
-	if (slices >  MAX_RAIN_SLICE)
-		slices = MAX_RAIN_SLICE; // should never happen
 	for( int i = 0 ; i < slices ; i++ )
 	{
 		const float radialOffset = 10.0f * rainpos[(i * 37) % MAX_RAIN_SLICE];

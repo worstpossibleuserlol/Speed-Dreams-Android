@@ -259,3 +259,10 @@ multi-channel PBR materials remain separate renderer milestones.
 The mipmap uploader saves and restores the caller's OpenGL unpack alignment
 on both success and proxy-size failure paths, preventing texture upload from
 leaking altered pixel-store state into later renderer work.
+
+
+### Rain streak numerical guard
+The precipitation cone now returns before dividing when its slice count is
+zero or negative, caps the count before indexing its fixed rain-position
+array, and computes the animation phase through a finite bounded period
+helper. Invalid time/period values can no longer generate NaN streak vertices.

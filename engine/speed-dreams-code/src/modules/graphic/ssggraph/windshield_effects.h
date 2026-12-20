@@ -102,6 +102,36 @@ inline double updateDropletWetness(double currentWetness, double rainIntensity,
     return clampUnit(wetness + replenishment - drying - wiping);
 }
 
+inline double safeStreakPeriod(double candidatePeriod,
+                                  double minimumPeriod)
+{
+    const double minimum = std::max(0.001,
+        std::min(10.0, finiteOr(minimumPeriod, 0.01)));
+    const double candidate = finiteOr(candidatePeriod, minimum);
+    return std::max(minimum, std::min(10.0, candidate));
+}
+
+inline double safeStreakPhase(double elapsedSeconds, double periodSeconds)
+{
+    const double period = safeStreakPeriod(periodSeconds, 0.001);
+    const double elapsed = std::max(0.0, finiteOr(elapsedSeconds, 0.0));
+    const double phase = std::fmod(elapsed, period) / period;
+    if (!std::isfinite(phase) || phase < 0.0)
+        return 0.0;
+    return phase >= 1.0 ? 0.9999999999999999 : phase;
+}
+
+inline double safeStreakLength(double candidateLength, double minimumLength,
+                               double maximumLength)
+{
+    const double minimum = std::max(0.0,
+        std::min(10.0, finiteOr(minimumLength, 0.0)));
+    const double maximum = std::max(minimum,
+        std::min(10.0, finiteOr(maximumLength, minimum)));
+    const double candidate = finiteOr(candidateLength, minimum);
+    return std::max(minimum, std::min(maximum, candidate));
+}
+
 inline double safeHorizontalSpeed(double speed)
 {
     return std::max(0.0, std::min(400.0, std::fabs(finiteOr(speed, 0.0))));

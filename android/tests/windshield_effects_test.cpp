@@ -42,6 +42,22 @@ int main()
     assert(safeHorizontalDrift(-1000.0) == -0.08);
     assert(safeHorizontalDrift(nan) == 0.0);
 
+    // Rain-streak phase remains finite for invalid clocks and periods.
+    assert(safeStreakPeriod(0.0, 0.02) == 0.02);
+    assert(safeStreakPeriod(-1.0, 0.02) == 0.02);
+    assert(safeStreakPeriod(nan, 0.02) == 0.02);
+    assert(safeStreakPeriod(inf, 0.02) == 10.0);
+    assert(safeStreakPhase(nan, 0.0) == 0.0);
+    assert(safeStreakPhase(inf, inf) == 0.0);
+    assert(safeStreakPhase(-1.0, 0.5) == 0.0);
+    for (int i = 0; i < 100; ++i) {
+        const double phase = safeStreakPhase(i * 0.137, 0.03 + i * 0.01);
+        assert(std::isfinite(phase) && phase >= 0.0 && phase < 1.0);
+    }
+    assert(safeStreakLength(nan, 0.02, 0.1) == 0.02);
+    assert(safeStreakLength(inf, 0.02, 0.1) == 0.02);
+    assert(safeStreakLength(100.0, 0.02, 0.1) == 0.1);
+
     // The wiper only clears beads lying close to the active blade segment.
     assert(wiperBladeCoverage(0.0, 0.0, -0.5, 0.0, 0.5, 0.0, 0.05) > 0.99);
     assert(wiperBladeCoverage(0.0, 0.2, -0.5, 0.0, 0.5, 0.0, 0.05) == 0.0);
