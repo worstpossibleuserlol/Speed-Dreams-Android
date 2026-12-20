@@ -557,9 +557,9 @@ ENDMACRO(ADD_SDL2_MIXER_LIBRARY TARGET)"""
         path,
         text,
         "#elif defined(linux) || defined(__linux__) || defined(__FreeBSD__)",
-        "#elif defined(__ANDROID__)\n"
+        "#elif defined(ANDROID) || defined(__ANDROID__)\n"
         "\tGfLogInfo(\"Android manages thread placement; leaving affinity to the OS scheduler.\\n\");\n"
-        "\treturn false;\n"
+        "\treturn true;\n"
         "#elif defined(linux) || defined(__linux__) || defined(__FreeBSD__)",
     )
     # Bionic exposes sched_setaffinity rather than glibc's
