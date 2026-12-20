@@ -37,8 +37,9 @@ class Ac3dMaterialBoundsTests(unittest.TestCase):
         body = self.body("static int do_numvert  ( char *s )", "static int do_numsurf")
         guard = body.index("vertexCount < 0 || vertexCount > MAX_SAFE_AC3D_VERTICES")
         allocation = body.index("vtab = new sgVec3[nv]")
+        read_record = body.index("if (!FGETS(buffer, 1024, loader_fd))", allocation)
         self.assertLess(guard, allocation)
-        self.assertIn("if (!FGETS(buffer, 1024, loader_fd))", body[guard:allocation])
+        self.assertLess(allocation, read_record)
 
     def test_face_vertex_indices_are_checked_before_array_access(self):
         body = self.body("static int do_refs( char *s )", "static int do_kids")
