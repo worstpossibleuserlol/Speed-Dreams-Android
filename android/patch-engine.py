@@ -199,6 +199,113 @@ def main() -> int:
     )
     staged[path] = text
 
+    # Integrate selected CC0 2K material colour maps into the live SSG track loader.
+    path = engine / "src/modules/graphic/ssggraph/grloadac.h"
+    text = path.read_text(encoding="utf-8")
+    text = replace_exact(
+        path,
+        text,
+        "\\tvoid addTextureMapping(const char* pszSrcFileName, const char* pszTgtFileName);\\n",
+        "\\tvoid addTextureMapping(const char* pszSrcFileName, const char* pszTgtFileName);\\n"
+        "\\tvoid enableEnhancedTrackMaterials(bool enabled = true);\\n",
+    )
+    text = replace_exact(
+        path,
+        text,
+        "\\tbool _bTextureMapping;\\n",
+        "\\tbool _bTextureMapping;\\n"
+        "\\tbool _bEnhancedTrackMaterials;\\n"
+        "\\tmutable std::string _autoMappedTexture;\\n",
+    )
+    staged[path] = text
+
+    path = engine / "src/modules/graphic/ssggraph/grloadac.cpp"
+    text = path.read_text(encoding="utf-8")
+    text = replace_exact(
+        path,
+        text,
+        ": ssgLoaderOptions(), _bTextureMipMap(bTextureMipMap), _bTextureMapping(false)",
+        ": ssgLoaderOptions(), _bTextureMipMap(bTextureMipMap), _bTextureMapping(false),\\n"
+        "  _bEnhancedTrackMaterials(false), _autoMappedTexture()",
+    )
+    text = replace_exact(
+        path,
+        text,
+        "void grssgLoaderOptions::addTextureMapping(const char* pszSrcFileName, const char* pszTgtFileName)\\n"
+        "{\\n"
+        "    _mapTextures[pszSrcFileName] = pszTgtFileName;\\n"
+        "    _bTextureMapping = true;\\n"
+        "}\\n\\n"
+        "bool grssgLoaderOptions::textureMapping() const",
+        "void grssgLoaderOptions::addTextureMapping(const char* pszSrcFileName, const char* pszTgtFileName)\\n"
+        "{\\n"
+        "    _mapTextures[pszSrcFileName] = pszTgtFileName;\\n"
+        "    _bTextureMapping = true;\\n"
+        "}\\n\\n"
+        "void grssgLoaderOptions::enableEnhancedTrackMaterials(bool enabled)\\n"
+        "{\\n"
+        "    _bEnhancedTrackMaterials = enabled;\\n"
+        "    _bTextureMapping = enabled || !_mapTextures.empty();\\n"
+        "}\\n\\n"
+        "bool grssgLoaderOptions::textureMapping() const",
+    )
+    text = replace_exact(
+        path,
+        text,
+        "const char* grssgLoaderOptions::mapTexture(const char* pszSrcFileName) const\\n"
+        "{\\n"
+        "    const std::map<std::string, std::string>::const_iterator iterTex =\\n"
+        "        _mapTextures.find(pszSrcFileName);\\n"
+        "    return iterTex != _mapTextures.end() ? iterTex->second.c_str() : pszSrcFileName;\\n"
+        "}",
+        "const char* grssgLoaderOptions::mapTexture(const char* pszSrcFileName) const\\n"
+        "{\\n"
+        "    const std::map<std::string, std::string>::const_iterator iterTex =\\n"
+        "        _mapTextures.find(pszSrcFileName);\\n"
+        "    if (iterTex != _mapTextures.end())\\n"
+        "        return iterTex->second.c_str();\\n"
+        "    if (!_bEnhancedTrackMaterials || !pszSrcFileName)\\n"
+        "        return pszSrcFileName;\\n\\n"
+        "    std::string source(pszSrcFileName);\\n"
+        "    for (std::string::size_type i = 0; i < source.size(); ++i)\\n"
+        "        source[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(source[i])));\\n\\n"
+        "    const char* target = 0;\\n"
+        "    if (source.find(\"asphalt\") != std::string::npos || source.find(\"tarmac\") != std::string::npos || source.find(\"road\") != std::string::npos)\\n"
+        "        target = \"sd-enhanced/ambientcg-asphalt/Asphalt004/2K-JPG/Asphalt004_2K-JPG_Color.jpg\";\\n"
+        "    else if (source.find(\"metal\") != std::string::npos || source.find(\"steel\") != std::string::npos || source.find(\"barrier\") != std::string::npos || source.find(\"guardrail\") != std::string::npos || source.find(\"fence\") != std::string::npos)\\n"
+        "        target = \"sd-enhanced/ambientcg-painted-metal/PaintedMetal003/2K-JPG/PaintedMetal003_2K-JPG_Color.jpg\";\\n"
+        "    else if (source.find(\"tile\") != std::string::npos || source.find(\"concrete\") != std::string::npos || source.find(\"pavement\") != std::string::npos || source.find(\"sidewalk\") != std::string::npos || source.find(\"curb\") != std::string::npos || source.find(\"kerb\") != std::string::npos)\\n"
+        "        target = \"sd-enhanced/ambientcg-tiles/Tiles005/2K-JPG/Tiles005_2K-JPG_Color.jpg\";\\n"
+        "    else if (source.find(\"mud\") != std::string::npos)\\n"
+        "        target = \"sd-enhanced/polyhaven-ground-terrain/muddy_tracks/2k/muddy_tracks_diff_2k.jpg\";\\n"
+        "    else if (source.find(\"gravel\") != std::string::npos || source.find(\"rock\") != std::string::npos || source.find(\"terrain\") != std::string::npos)\\n"
+        "        target = \"sd-enhanced/polyhaven-ground-terrain/rocky_gravel/2k/rocky_gravel_diff_2k.jpg\";\\n"
+        "    else if (source.find(\"dirt\") != std::string::npos || source.find(\"sand\") != std::string::npos || source.find(\"soil\") != std::string::npos)\\n"
+        "        target = \"sd-enhanced/polyhaven-ground-terrain/park_dirt/2k/park_dirt_diff_2k.jpg\";\\n"
+        "    else if (source.find(\"grass\") != std::string::npos || source.find(\"ground\") != std::string::npos)\\n"
+        "        target = \"sd-enhanced/polyhaven-ground-terrain/mud_forest/2k/mud_forest_diff_2k.jpg\";\\n\\n"
+        "    if (!target)\\n"
+        "        return pszSrcFileName;\\n"
+        "    _autoMappedTexture = target;\\n"
+        "    return _autoMappedTexture.c_str();\\n"
+        "}",
+    )
+    staged[path] = text
+
+    path = engine / "src/modules/graphic/ssggraph/grmain.cpp"
+    text = path.read_text(encoding="utf-8")
+    text = replace_exact(
+        path,
+        text,
+        "    grssgSetCurrentOptions(&options);",
+        "#if defined(__ANDROID__)\\n"
+        "    // Use the enhanced CC0 material set for track surfaces on Android.\\n"
+        "    options.enableEnhancedTrackMaterials();\\n"
+        "#endif\\n\\n"
+        "    grssgSetCurrentOptions(&options);",
+    )
+    staged[path] = text
+
     # All replacements are validated before any source file is written.
     for path, text in staged.items():
         path.write_text(text, encoding="utf-8", newline="\n")
