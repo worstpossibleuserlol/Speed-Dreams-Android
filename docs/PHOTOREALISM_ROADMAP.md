@@ -182,3 +182,10 @@ Low beams and rear running lights now respond to the track's discrete weather
 fields: active rain strengths 1–3 or standing-water levels 1–3 turn them on.
 The random-weather setup sentinel is ignored after race initialization, and
 high beams remain manually controlled.
+
+
+### Automatic lights for night sessions
+Automatic low beams now also activate between 18:00 and 06:00 track-local
+time, based on TrackLocalInfo's seconds-from-midnight field. Invalid clock
+values are ignored. Wet-weather logic remains driven by discrete rain and
+standing-water levels; high beams remain driver controlled.

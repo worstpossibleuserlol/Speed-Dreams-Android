@@ -259,3 +259,11 @@ their code, assets, tests and in-game evidence pass the acceptance rules above.
 - Low-beam and rear running lights now activate for live rain levels 1–3 or
   standing-water levels 1–3. The race-setup random sentinel is ignored.
 - High beams remain driver-controlled; dry conditions do not force lights on.
+
+
+### Night-session automatic lighting
+- Low beams and rear running lights now also activate between 18:00 and
+  06:00 local track time, using the documented seconds-after-midnight field.
+- Invalid time values do not trigger the night rule; rain and standing-water
+  triggers continue to use the discrete weather levels.
+- High beams remain driver-controlled.

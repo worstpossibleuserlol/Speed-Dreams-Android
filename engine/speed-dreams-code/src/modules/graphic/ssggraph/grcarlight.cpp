@@ -484,7 +484,7 @@ void grUpdateCarlight(tCarElt *car,class cGrPerspCamera *curCam, int disp)
 	ssgVtxTableCarlight	*clight;
 	const bool wetWeatherLights = grTrack &&
 		sdautoheadlights::shouldEnableLowBeam(
-			grTrack->local.water, grTrack->local.rain);
+			grTrack->local.water, grTrack->local.rain, grTrack->local.timeofday);
 
 	for (i = 0; i < theCarslight[car->index].numberCarlight; i++) {
 		if (theCarslight[car->index].lightAnchor->getNumKids() != 0) {

@@ -9,7 +9,7 @@ class WetWeatherLightTests(unittest.TestCase):
     def test_low_beams_and_running_lights_use_track_water(self):
         text = SOURCE.read_text(encoding="utf-8")
         self.assertIn("shouldEnableLowBeam(", text)
-        self.assertIn("grTrack->local.water, grTrack->local.rain", text)
+        self.assertIn("grTrack->local.water, grTrack->local.rain, grTrack->local.timeofday", text)
         self.assertIn("|| wetWeatherLights", text)
         self.assertIn("case LIGHT_TYPE_FRONT:", text)
         self.assertIn("case LIGHT_TYPE_REAR:", text)
