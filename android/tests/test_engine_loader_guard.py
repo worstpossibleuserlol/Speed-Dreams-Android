@@ -10,16 +10,23 @@ class Ac3dMaterialBoundsTests(unittest.TestCase):
     def setUpClass(cls):
         cls.text = SOURCE.read_text(encoding="utf-8")
 
+    def body(self, signature, next_marker):
+        start = self.text.rindex(signature)
+        end = self.text.index(next_marker, start)
+        return self.text[start:end]
+
     def test_material_capacity_is_checked_before_allocation(self):
-        check = self.text.index("if (num_materials >= MAX_MATERIALS)")
-        allocation = self.text.index("mlist [ num_materials ] = new _ssgMaterial")
-        self.assertLess(check, allocation)
+        body = self.body("static int do_material ( char *s )", "static int do_object")
+        guard = body.index("if (num_materials >= MAX_MATERIALS)")
+        allocation = body.index("mlist [ num_materials ] = new _ssgMaterial")
+        self.assertLess(guard, allocation)
 
     def test_material_indices_are_checked_before_array_access(self):
-        guard = self.text.index("if (mat < 0 || mat >= num_materials || mat >= MAX_MATERIALS")
-        read = self.text.index("current_material = mlist[mat];", guard)
+        body = self.body("static int do_mat ( char *s )", "static int do_refs")
+        guard = body.index("if (mat < 0 || mat >= num_materials || mat >= MAX_MATERIALS")
+        read = body.index("current_material = mlist[mat];", guard)
         self.assertLess(guard, read)
-        self.assertIn("!mlist[mat] || !clist[mat]", self.text[guard:read])
+        self.assertIn("!mlist[mat] || !clist[mat]", body[guard:read])
 
     def test_invalid_material_uses_non_null_fallback(self):
         self.assertIn("current_material = &fallback_material;", self.text)
@@ -27,33 +34,27 @@ class Ac3dMaterialBoundsTests(unittest.TestCase):
         self.assertIn("static _ssgMaterial fallback_material", self.text)
 
     def test_vertex_count_is_bounded_before_model_allocation(self):
-        start = self.text.index("static int do_numvert  ( char *s )\\n{")
-        guard = self.text.index("vertexCount < 0 || vertexCount > MAX_SAFE_AC3D_VERTICES", start)
-        allocation = self.text.index("vtab = new sgVec3[nv]", start)
+        body = self.body("static int do_numvert  ( char *s )", "static int do_numsurf")
+        guard = body.index("vertexCount < 0 || vertexCount > MAX_SAFE_AC3D_VERTICES")
+        allocation = body.index("vtab = new sgVec3[nv]")
         self.assertLess(guard, allocation)
-        self.assertIn("if (!FGETS(buffer, 1024, loader_fd))", self.text[start:allocation])
+        self.assertIn("if (!FGETS(buffer, 1024, loader_fd))", body[guard:allocation])
 
     def test_face_vertex_indices_are_checked_before_array_access(self):
-        body = self.text.split("static int do_refs( char *s )", 1)[1].split(
-            "static int do_kids", 1
-        )[0]
+        body = self.body("static int do_refs( char *s )", "static int do_kids")
         guard = body.index("tn < 3 || vtx < 0 || vtx >= nv")
         index_read = body.index("t0tab[vtx][0]", guard)
         self.assertLess(guard, index_read)
         self.assertIn("referenceCount > MAX_SAFE_AC3D_REFS", body)
 
     def test_strip_geometry_requires_a_valid_vertex_table(self):
-        body = self.text.split("static int do_kids ( char *s )", 1)[1].split(
-            "static int do_ignore", 1
-        )[0]
+        body = self.body("static int do_kids ( char *s )", "static int do_ignore")
         guard = body.index("if (nv <= 0 || !vtab")
         allocation = body.index("new ssgVertexArray(totalnv)", guard)
         self.assertLess(guard, allocation)
 
     def test_embedded_data_buffer_ownership_is_preserved(self):
-        body = self.text.split("static int do_data     ( char *s )", 1)[1].split(
-            "static int do_texture", 1
-        )[0]
+        body = self.body("static int do_data     ( char *s )", "#define NOTEXTURE")
         transfer = body.index("current_options->createBranch(current_data)")
         self.assertIn("current_data = 0;", body[transfer:])
         self.assertNotIn("delete [] current_data;", body[transfer:])
