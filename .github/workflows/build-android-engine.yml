@@ -168,12 +168,31 @@ jobs:
           grep -q "assets/speed-dreams-data/sd-enhanced/MANIFEST.json" apk-contents.txt
           unzip -p "$apk" assets/speed-dreams-data/sd-enhanced/MANIFEST.json > material-manifest.json
           python - <<'PY'
+          import hashlib
           import json
-          with open("material-manifest.json", encoding="utf-8") as stream:
-              manifest = json.load(stream)
-          assert manifest["count"] == 200, manifest.get("count")
-          assert len(manifest["materials"]) == 200
-          print("Verified 200 CC0 material maps in the APK.")
+          import zipfile
+
+          apk = next(__import__("pathlib").Path("android/app/build/outputs/apk/debug").glob("*.apk"))
+          with zipfile.ZipFile(apk) as archive:
+              manifest = json.loads(archive.read(
+                  "assets/speed-dreams-data/sd-enhanced/MANIFEST.json"
+              ))
+              assert manifest["count"] == 200, manifest.get("count")
+              materials = manifest["materials"]
+              assert len(materials) == 200
+              actual_maps = 0
+              for material in materials:
+                  downloaded = material["downloaded_maps"]
+                  assert "diffuse" in downloaded and "normal" in downloaded, material["material"]
+                  assert material["target"] == downloaded["diffuse"]["target"], material["material"]
+                  for detail in downloaded.values():
+                      apk_path = "assets/speed-dreams-data/" + detail["target"]
+                      data = archive.read(apk_path)
+                      assert len(data) == detail["bytes"], apk_path
+                      assert hashlib.sha256(data).hexdigest() == detail["sha256"], apk_path
+                      actual_maps += 1
+              assert actual_maps == manifest["map_count"], (actual_maps, manifest["map_count"])
+          print(f"Verified 200 materials and {actual_maps} SHA-256 checked maps inside the APK.")
           PY
           aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print -quit)"
           test -n "$aapt"
