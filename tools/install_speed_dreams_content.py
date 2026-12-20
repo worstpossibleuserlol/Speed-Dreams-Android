@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+# SPDX-License-Identifier: GPL-2.0-or-later
 
 #!/usr/bin/env python3
 """Safely install verified Speed Dreams car and track archives into game data."""
