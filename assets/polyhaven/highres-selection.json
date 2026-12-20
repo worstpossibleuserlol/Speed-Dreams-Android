@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "provider": "Poly Haven",
+  "license": "CC0-1.0",
+  "api_base": "https://api.polyhaven.com",
+  "asset_selection": [
+    {
+      "id": "asphalt_04",
+      "type": "textures",
+      "resolution": "16k",
+      "role": "hero_cracked_asphalt"
+    },
+    {
+      "id": "asphalt_07",
+      "type": "textures",
+      "resolution": "16k",
+      "role": "hero_worn_asphalt"
+    },
+    {
+      "id": "worn_asphalt",
+      "type": "textures",
+      "resolution": "16k",
+      "role": "hero_track_shoulder"
+    },
+    {
+      "id": "anti_skid_tiles",
+      "type": "textures",
+      "resolution": "16k",
+      "role": "pit_lane_anti_skid"
+    },
+    {
+      "id": "asphalt_02",
+      "type": "textures",
+      "resolution": "8k",
+      "role": "track_tarmac"
+    },
+    {
+      "id": "asphalt_track",
+      "type": "textures",
+      "resolution": "8k",
+      "role": "fine_race_tarmac"
+    },
+    {
+      "id": "aerial_asphalt_01",
+      "type": "textures",
+      "resolution": "8k",
+      "role": "large_road_surface"
+    },
+    {
+      "id": "gravel_road",
+      "type": "textures",
+      "resolution": "8k",
+      "role": "gravel_trap"
+    },
+    {
+      "id": "tarred_gravel",
+      "type": "textures",
+      "resolution": "8k",
+      "role": "tarred_gravel_shoulder"
+    },
+    {
+      "id": "anti_slip_concrete",
+      "type": "textures",
+      "resolution": "8k",
+      "role": "pit_concrete"
+    },
+    {
+      "id": "sunset_jhbcentral",
+      "type": "hdris",
+      "resolution": "16k",
+      "role": "high_resolution_environment_master"
+    }
+  ],
+  "notes": [
+    "Only native resolutions published by Poly Haven are accepted; no upscaling is performed.",
+    "The 16K masters are optional offline source assets. They are not loaded wholesale into Android memory.",
+    "The current SSG runtime does not yet consume every PBR channel; this pack preserves source maps for a future integrated material pipeline."
+  ]
+}
