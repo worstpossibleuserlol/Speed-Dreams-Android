@@ -281,6 +281,7 @@ def main() -> int:
         "src/modules/graphic/ssggraph/grmain.cpp",
         "src/main/CMakeLists.txt",
         "src/main/main.cpp",
+        "src/libs/tgf/module.cpp",
     )
     missing = [name for name in required_engine_files if not (engine / name).is_file()]
     if missing:
@@ -552,6 +553,52 @@ def main() -> int:
         "#else\n"
         "int\nmain(int argc, char *argv[])\n"
         "#endif",
+    )
+    staged[path] = text
+
+    # Android extracts no plug-ins to writable app storage. The app's
+    # arm64-v8a JNI directory already contains every engine .so. Preserve the
+    # standard module path first, then fall back to the flat nativeLibraryDir.
+    path = engine / "src/libs/tgf/module.cpp"
+    text = path.read_text(encoding="utf-8")
+    text = replace_exact(
+        path,
+        text,
+        """	ossModLibPathName << GfLibDir() << "modules/" << strModCatName << "/"
+						  <<  strModName << DLLEXT;
+
+	return GfFileExists(ossModLibPathName.str().c_str());""",
+        """	ossModLibPathName << GfLibDir() << "modules/" << strModCatName << "/"
+						  <<  strModName << DLLEXT;
+
+#ifdef __ANDROID__
+	if (!GfFileExists(ossModLibPathName.str().c_str()))
+	{
+		std::ostringstream ossFlatLibPath;
+		ossFlatLibPath << GfLibDir() << strModName << DLLEXT;
+		return GfFileExists(ossFlatLibPath.str().c_str());
+	}
+#endif
+	return GfFileExists(ossModLibPathName.str().c_str());""",
+    )
+    text = replace_exact(
+        path,
+        text,
+        """	ossModLibPathName << GfLibDir() << strModPathName << "/" <<  strModName << DLLEXT;
+
+	return load(ossModLibPathName.str());""",
+        """	ossModLibPathName << GfLibDir() << strModPathName << "/" <<  strModName << DLLEXT;
+
+#ifdef __ANDROID__
+	if (!GfFileExists(ossModLibPathName.str().c_str()))
+	{
+		std::ostringstream ossFlatLibPath;
+		ossFlatLibPath << GfLibDir() << strModName << DLLEXT;
+		if (GfFileExists(ossFlatLibPath.str().c_str()))
+			return load(ossFlatLibPath.str());
+	}
+#endif
+	return load(ossModLibPathName.str());""",
     )
     staged[path] = text
 
