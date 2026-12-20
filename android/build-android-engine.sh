@@ -9,6 +9,17 @@ BUILD_DIR="${ROOT}/build/android-engine-arm64"
 GL4ES_DIR="${ROOT}/third_party/gl4es"
 FREESOLID_DIR="${ENGINE_DIR}/freesolid"
 
+DATA_DIR="${ROOT}/assets/vendor/speed-dreams-data"
+if [[ ! -d "${DATA_DIR}/data" ]]; then
+    echo "Pinned Speed Dreams base-data submodule is missing: ${DATA_DIR}/data" >&2
+    exit 2
+fi
+if [[ -e "${ENGINE_DIR}/speed-dreams-data" && ! -L "${ENGINE_DIR}/speed-dreams-data" ]]; then
+    echo "Unexpected non-symlink engine speed-dreams-data path already exists." >&2
+    exit 2
+fi
+ln -sfn "${DATA_DIR}" "${ENGINE_DIR}/speed-dreams-data"
+
 readonly GL4ES_REV="afa2a3466a91b6e84c284e95e7586107c4cbd869"
 readonly FREESOLID_REV="2c0071923be6afb487ed4e3b84da501f0a2e7e2d"
 

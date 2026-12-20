@@ -62,7 +62,7 @@ if(SD_ANDROID_BUILD_ENGINE)
 
     # First native profile: legacy SSG renderer, complete official engine
     # modules, no desktop OSG renderer or Java TrackEditor.
-    set(SD_ASSUME_DATADIR ON CACHE BOOL "Compile without staging base game data" FORCE)
+    set(SD_ASSUME_DATADIR OFF CACHE BOOL "Use the pinned Speed Dreams base-data tree" FORCE)
     set(OPTION_OSGGRAPH OFF CACHE BOOL "Disable the desktop OSG renderer" FORCE)
     set(OPTION_TRACKEDITOR OFF CACHE BOOL "Disable Java TrackEditor" FORCE)
     set(OPTION_OFFICIAL_ONLY ON CACHE BOOL "Build official engine modules only" FORCE)

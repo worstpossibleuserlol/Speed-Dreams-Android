@@ -1,14 +1,13 @@
 # Android app shell
 
-SDL 2.32.10 Android activity and an ARM64-only Gradle application shell.
-The engine entry point is exported as `SDL_main` in `libmain.so`; SDL2
-is statically linked into that library, so the activity loads only `main`.
+This is the SDL 2.32.10 Android application shell for the Speed Dreams native
+port. It is ARM64-only and includes a first-run installer activity that copies
+the pinned base data and native module tree into app-private storage before
+launching SDL.
 
-After a successful native build, stage its shared libraries with
-`android/prepare-apk-libs.sh`, then open `android/` in Android Studio or run
-`gradle :app:assembleDebug` with Android SDK 35, NDK 27.2.12479018 and
-Gradle 8.9.
+The APK build workflow fetches the pinned `speed-dreams-data` submodule,
+preserves its license/notice files, builds the native engine, stages the data
+and modules, and then runs the Gradle packaging smoke test.
 
-This shell is not yet a playable APK. Base-game data deployment, runtime
-module discovery/loading, writable user-data paths, touch controls, startup
-flow, APK inspection and device launch testing remain acceptance gates.
+The app shell is not considered playable until the full engine build, APK
+inspection, install/launch test and runtime module/data checks all pass.

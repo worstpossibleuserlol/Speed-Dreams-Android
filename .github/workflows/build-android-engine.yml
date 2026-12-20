@@ -38,6 +38,13 @@ jobs:
       - name: Check out project
         uses: actions/checkout@v4
 
+      - name: Fetch pinned Speed Dreams base data
+        run: |
+          git submodule update --init assets/vendor/speed-dreams-data
+          test -d assets/vendor/speed-dreams-data/data
+          find assets/vendor/speed-dreams-data -maxdepth 2 -type f \\
+            \\( -iname 'LICENSE*' -o -iname 'COPYING*' \\) -print -quit | grep -q .
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
