@@ -114,3 +114,10 @@ The existing advanced tyre telemetry overlay now includes one cyan water-film
 bar per wheel. It reads each live contact-patch water value, allowing the
 driver to see left/right and front/rear differences rather than relying only
 on the global weather display.
+
+
+### Progressive brake-light response
+The existing brake-light billboards now scale their additive-looking glow from
+one to four draw layers based on brake and handbrake demand. Non-brake lights
+retain the existing draw count. The helper clamps invalid input and is covered
+by a small standalone unit test.

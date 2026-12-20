@@ -25,6 +25,7 @@
 #include "grmain.h"
 #include "grcar.h"		//grCarInfo
 #include "grscene.h"	//CarlightAnchor
+#include "brake_glow.h"
 #include "grutil.h"
 
 #ifdef DMALLOC
@@ -449,11 +450,14 @@ void grUpdateCarlight(tCarElt *car,class cGrPerspCamera *curCam, int disp)
 		// Check wether light is to draw
 		for (i = 0; i < theCarslight[car->index].numberCarlight; i++) {
   			bool DoDraw = false; // Initialize draw state
+			int glowLayers = 4;
 
 			switch (theCarslight[car->index].lightType[i]) {
 				case LIGHT_TYPE_BRAKE:
 				case LIGHT_TYPE_BRAKE2:
-					if (car->_brakeCmd>0 || car->_ebrakeCmd>0)
+					glowLayers = ssdbrakeglow::layerCount(
+						car->_brakeCmd, car->_ebrakeCmd);
+					if (glowLayers > 0)
 						DoDraw = true;
 					break;
 				case LIGHT_TYPE_FRONT:
@@ -481,7 +485,7 @@ void grUpdateCarlight(tCarElt *car,class cGrPerspCamera *curCam, int disp)
 
 			if (DoDraw) {
 				clight = (ssgVtxTableCarlight *)theCarslight[car->index].lightArray[i]->clone(SSG_CLONE_GEOMETRY);
-				clight->setOnOff(4); // Control nbr of draws: Here set to 4! TODO: Read it from file!
+				clight->setOnOff(glowLayers); // Brake glow layers scale with pedal demand.
  				clight->setCullFace(0);
   				clight->setFactor(1);
 				clight->transform(grCarInfo[car->index].carPos);

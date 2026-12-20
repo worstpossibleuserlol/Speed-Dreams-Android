@@ -181,3 +181,11 @@ their code, assets, tests and in-game evidence pass the acceptance rules above.
   water-film bar for each wheel, beside its existing slip, tread and tyre
   temperature indicators. The bars read the live simulation water-film values
   and clamp them to the panel range.
+
+
+### Progressive brake-light glow
+- Brake-light billboard layers now scale from one to four with the greater of
+  service-brake or handbrake demand. Headlight and tail-light behaviour stays
+  on its existing four-layer setting.
+- Inputs are clamped and non-finite brake values cannot increase glow.
+- A standalone C++ test covers off, partial, full, handbrake and invalid input.
