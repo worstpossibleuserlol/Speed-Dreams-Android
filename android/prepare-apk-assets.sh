@@ -12,11 +12,12 @@ DATA_DEST="${ASSET_ROOT}/speed-dreams-data"
 rm -rf "${DATA_DEST}"
 mkdir -p "${DATA_DEST}"
 cp -a "${DATA_SOURCE}/data" "${DATA_DEST}/"
-[[ -d "${DATA_DEST}/data/textures" ]] || { echo "Expected data/textures tree was not staged." >&2; exit 3; }
+TEXTURE_DEST="${DATA_DEST}/textures"
+mkdir -p "${TEXTURE_DEST}"
 
 python3 "${ROOT}/android/download-materials.py" \
     --manifest "${ROOT}/android/texture-materials.txt" \
-    --output "${DATA_DEST}/data/textures" \
+    --output "${TEXTURE_DEST}" \
     --source-root "${ROOT}/assets/vendor"
 
 mkdir -p "${DATA_DEST}/licenses"
@@ -54,7 +55,7 @@ for required in \
     "${ABI_LIBS}/dandroid.so"; do
     [[ -s "${required}" ]] || { echo "Missing installed native library: ${required}" >&2; exit 4; }
 done
-python3 - "${DATA_DEST}/data/textures/sd-enhanced/MANIFEST.json" "${DATA_DEST}/data/textures" <<'PY'
+python3 - "${TEXTURE_DEST}/sd-enhanced/MANIFEST.json" "${TEXTURE_DEST}" <<'PY'
 import json
 import pathlib
 import sys
