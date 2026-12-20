@@ -27,3 +27,7 @@ cmake -S "${ROOT}/android" -B "${ROOT}/build/android-arm64" \
     -DCMAKE_BUILD_TYPE=RelWithDebInfo
 
 cmake --build "${ROOT}/build/android-arm64" --parallel
+
+# Install the selected material files into a predictable staging tree.
+cmake --install "${ROOT}/build/android-arm64" \
+    --prefix "${ROOT}/build/android-arm64/staging"
