@@ -158,7 +158,7 @@ def download(meta: dict, target: Path) -> dict:
         raise ImportErrorSafe("provider MD5 verification failed")
     with part.open("rb") as stream:
         signature = stream.read(3)
-    if signature != b"\\xff\\xd8\\xff":
+    if signature != b"\xff\xd8\xff":
         part.unlink(missing_ok=True)
         raise ImportErrorSafe("provider file is not a JPEG")
     os.replace(part, target)
