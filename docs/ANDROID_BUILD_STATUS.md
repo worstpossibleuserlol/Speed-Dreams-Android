@@ -2,67 +2,75 @@
 
 Updated: 20 December 2026
 
-## Verified foundations
+## Verified Android ARM64 build
 
-- Vendored Speed Dreams engine source is pinned to upstream commit
-  `9a702d031fb09f946865fdcf077e9c2c4886647e`.
-- GL4ES + GLU compatibility compiled for Android `arm64-v8a` with the
-  pinned NDK in the foundation CI.
-- The engine patcher passes Python syntax, application, idempotence and
-  whitespace checks.
-- The PLIB Android GLX header override is applied after PLIB targets exist;
-  it avoids importing desktop X11 headers. Full dependency/engine retest is
-  still running.
-- The pinned Speed Dreams base-data submodule is fetched for Android builds,
-  and its license/notice files are staged into the app package.
-- The SDL 2.32.10 Java activity sources, Android manifest, ARM64 Gradle
-  application shell, first-run data/module installer and runtime argument
-  wiring are committed.
+The GitHub Actions run for commit `31585f88e125f23187532c62f63c3a15370d2420`
+completed successfully:
 
-## Graphics and content inventory
+- Pinned Android ARM64 vcpkg dependencies built successfully.
+- Full Speed Dreams engine configured and compiled for `arm64-v8a`.
+- Required SDL entry library, GL4ES, graphics, sound, simulation, UI and
+  Android driver modules were found and verified.
+- 27 ARM64 shared libraries were staged for the Android application.
+- The pinned base-data tree was staged at the runtime data root.
+- All 200 selected CC0 2K material entries and their available companion maps
+  were validated and staged with license texts.
+- Gradle assembled the debug APK.
+- APK inspection verified the required ARM64 libraries, the 200-material
+  manifest, package metadata, APK ZIP alignment and 16 KB ELF load-segment
+  alignment.
+- The debug APK artifact was uploaded successfully.
 
-- Exactly 200 pinned CC0 2K diffuse maps are listed in
-  `android/texture-materials.txt`. The Android build downloads each from its
-  pinned source commit, checks JPEG signatures and size limits, records
-  SHA-256 hashes, and stages them into the game data tree.
-- The Android SSG material selector is enabled for these 200 paths. It is a
-  diffuse-map replacement path, not a completed multi-channel PBR renderer.
-- The official content importer verified 147 optional packages: 73 cars and
-  74 tracks. Nineteen other entries were skipped by the import checks. These
-  optional packages are available separately in the photorealism asset bundle
-  and are not all embedded in the APK.
-- The photorealism bundle contains 13 pinned CC0 source repositories plus
-  eligible official downloads, published as seven checksum-verified chunks:
-  [asset release](https://github.com/worstpossibleuserlol/Speed-Dreams-Android/releases/tag/photorealism-assets-f6359664e3e1).
+Build run:
+https://github.com/worstpossibleuserlol/Speed-Dreams-Android/actions/runs/50630554464
 
-## APK readiness gates
+APK artifact:
+https://github.com/worstpossibleuserlol/Speed-Dreams-Android/actions/runs/50630554464/artifacts/17368093491
+
+The artifact is named `speed-dreams-android-shell-arm64` and is retained by
+GitHub Actions until 3 January 2027. The APK inside the artifact is
+`app-debug.apk`.
+
+## Material and content scope
+
+The 200 selected materials are CC0 2K diffuse maps across asphalt, painted
+metal, tiles, terrain, stone, concrete, plastic, fabric and wood. The SSG
+AC3D loader has a deterministic category-aware diffuse-map selector for
+environment surfaces. It keeps vehicle-specific artwork mappings untouched.
+Companion normal, roughness, AO, metalness and packed ARM maps are staged where
+available, but are not all consumed by a completed multi-channel PBR renderer.
+
+The official content importer separately verified 147 optional packages:
+73 cars and 74 tracks. They are available in a separate Actions artifact and
+are not all embedded in this APK. The base Speed Dreams data submodule is
+staged in the debug app.
+
+The PBR shader files remain prototypes rather than a fully integrated SSG PBR
+pipeline. HDRI lighting, clearcoat, wet reflections, tyre temperature/wear
+coupling and deformable crash damage still need implementation and runtime
+validation. The 200 material entries must not be described as 200 drivable
+cars or 200 completed graphics/physics features.
+
+## Remaining validation
 
 | Area | Status |
 |---|---|
-| GL4ES + GLU ARM64 compile | Passed |
-| PLIB Android/X11 compatibility | Fix committed; full native CI retest pending |
-| Full Speed Dreams engine ARM64 compile | Pending |
-| SDL Android shared entry library and modules | Pending full-engine output verification |
-| Base data and runtime module staging | Implemented; CI test pending |
-| 200-map download and checksum staging | Implemented; CI test pending |
-| Gradle APK packaging | Implemented; CI smoke test pending |
-| APK contents and ABI inspection | Workflow check implemented; pending run |
-| Install, launch and runtime module/data test | Not yet tested on a device |
-| Mali frame-time and graphics profiling | Not yet tested |
-
-## Visual and physics implementation boundary
-
-The 200 maps and 147 optional official content packages are real source
-content, not 200 completed renderer or physics features. The PBR shader
-prototypes are not yet wired into SSG draw calls. Normal/roughness/AO maps,
-HDRI lighting, clearcoat, wet reflections, tire temperature/wear coupling,
-and crash deformation still require implementation and runtime validation.
+| Android ARM64 dependency build | Passed |
+| Full Speed Dreams engine compile | Passed |
+| Required native module checks | Passed |
+| Base game-data and material staging | Passed |
+| Debug Gradle APK build | Passed |
+| APK contents and 200-material manifest | Passed |
+| APK ZIP and ELF 16 KB alignment | Passed |
+| Device install and first launch | Not yet tested on a physical device |
+| In-game track rendering / driving session | Not yet tested on a physical device |
+| Mali frame-time, thermal and graphics profiling | Not yet tested |
 
 ## Hardware targets
 
 - Minimum target: MediaTek Dimensity 6400.
 - Recommended target: MediaTek Dimensity 7050.
 
-These are design targets, not measured compatibility claims. Optimization is
-intended to preserve visible quality and focus on culling, batching, streaming,
-mipmaps, caching and CPU/GPU frame-time reductions.
+These remain project targets, not measured compatibility claims. The debug
+APK is build-verified, but physical-device launch, gameplay and sustained
+performance have not yet been verified.
