@@ -15,6 +15,7 @@ class BootstrapInstallerUiTests(unittest.TestCase):
         self.assertIn("updateInstallProgress(copiedBytes, expectedTotalBytes)", self.text)
         self.assertIn("long expectedTotalBytes = 0", self.text)
         self.assertIn("formatBytes(completed)", self.text)
+        self.assertIn("written; checking per-file CRCs", self.text)
 
     def test_missing_archive_offers_copy_path_and_retry(self):
         self.assertIn("getObbDir().getAbsolutePath()", self.text)

@@ -18,6 +18,8 @@ class BrakeTelemetryTests(unittest.TestCase):
         for index in range(4):
             self.assertIn(f"car_->_brakeTemp({index})", text)
         self.assertIn("cool blue to hot orange", text)
+        self.assertIn("0.10f + 0.90f * s", text)
+        self.assertIn("0.95f * (1.0f - s) + 0.05f", text)
 
 
 if __name__ == "__main__":

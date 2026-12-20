@@ -243,7 +243,7 @@ public final class BootstrapActivity extends Activity {
         runOnUiThread(() -> {
             progress.setProgress(value);
             status.setText("Installing verified game data");
-            details.setText(message + " extracted and checksum-verified");
+            details.setText(message + " written; checking per-file CRCs");
         });
     }
 

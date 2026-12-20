@@ -454,7 +454,7 @@ cGrBoard::grDispGGraph()
 
         // Per-wheel brake temperature (cool blue to hot orange).
         s = (tdble)MAX(0.0f, MIN(1.0f, car_->_brakeTemp(0)));
-        glColor4f(0.15f + 0.85f * s, 0.72f * (1.0f - s), 0.08f, 0.9f);
+        glColor4f(0.10f + 0.90f * s, 0.35f + 0.25f * (1.0f - s), 0.95f * (1.0f - s) + 0.05f, 0.9f);
         glVertex2f(X1 + 18.33f, Y1 + 30.0f);
         glVertex2f(X1 + 21.67f, Y1 + 30.0f);
         glVertex2f(X1 + 21.67f, Y1 + 30.0f + 20.0f * s);
@@ -522,7 +522,7 @@ cGrBoard::grDispGGraph()
 
         // Per-wheel brake temperature (cool blue to hot orange).
         s = (tdble)MAX(0.0f, MIN(1.0f, car_->_brakeTemp(1)));
-        glColor4f(0.15f + 0.85f * s, 0.72f * (1.0f - s), 0.08f, 0.9f);
+        glColor4f(0.10f + 0.90f * s, 0.35f + 0.25f * (1.0f - s), 0.95f * (1.0f - s) + 0.05f, 0.9f);
         glVertex2f(X1 - 18.33f, Y1 + 30.0f);
         glVertex2f(X1 - 21.67f, Y1 + 30.0f);
         glVertex2f(X1 - 21.67f, Y1 + 30.0f + 20.0f * s);
@@ -590,7 +590,7 @@ cGrBoard::grDispGGraph()
 
         // Per-wheel brake temperature (cool blue to hot orange).
         s = (tdble)MAX(0.0f, MIN(1.0f, car_->_brakeTemp(2)));
-        glColor4f(0.15f + 0.85f * s, 0.72f * (1.0f - s), 0.08f, 0.9f);
+        glColor4f(0.10f + 0.90f * s, 0.35f + 0.25f * (1.0f - s), 0.95f * (1.0f - s) + 0.05f, 0.9f);
         glVertex2f(X1 + 18.33f, Y1 - 50.0f);
         glVertex2f(X1 + 21.67f, Y1 - 50.0f);
         glVertex2f(X1 + 21.67f, Y1 - 50.0f + 20.0f * s);
@@ -657,7 +657,7 @@ cGrBoard::grDispGGraph()
         glVertex2f(X1 - 21.67f, Y1 - 50.0f + 20.0f * s);
         // Per-wheel brake temperature (cool blue to hot orange).
         s = (tdble)MAX(0.0f, MIN(1.0f, car_->_brakeTemp(3)));
-        glColor4f(0.15f + 0.85f * s, 0.72f * (1.0f - s), 0.08f, 0.9f);
+        glColor4f(0.10f + 0.90f * s, 0.35f + 0.25f * (1.0f - s), 0.95f * (1.0f - s) + 0.05f, 0.9f);
         glVertex2f(X1 - 18.33f, Y1 - 50.0f);
         glVertex2f(X1 - 21.67f, Y1 - 50.0f);
         glVertex2f(X1 - 21.67f, Y1 - 50.0f + 20.0f * s);
