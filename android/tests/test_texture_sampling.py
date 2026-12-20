@@ -42,7 +42,8 @@ class TextureSamplingTests(unittest.TestCase):
         self.assertIn("if (l2 >= 20)", body)
         self.assertIn("if (!texels[l2])", body)
         self.assertIn("std::numeric_limits<size_t>::max()", body)
-        self.assertIn("zsize < 1 || zsize > 4", body)
+        limits = (ROOT / "engine/speed-dreams-code/src/modules/graphic/ssggraph/texture_limits.h").read_text(encoding="utf-8")
+        self.assertIn("channels < 1 || channels > 4", limits)
 
     def test_all_texture_formats_enforce_a_decoded_memory_budget(self):
         text = self.text
