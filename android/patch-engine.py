@@ -494,6 +494,22 @@ def main() -> int:
     )
     staged[path] = text
 
+    # Android's Bionic libc does not expose the glibc pthread affinity
+    # extension. Let Android's scheduler place game threads on the appropriate
+    # cores instead of pinning them to a fixed CPU.
+    path = engine / "src/libs/tgf/linuxspec.cpp"
+    text = path.read_text(encoding="utf-8")
+    text = replace_exact(
+        path,
+        text,
+        "#elif defined(linux) || defined(__linux__) || defined(__FreeBSD__)",
+        "#elif defined(__ANDROID__)\\n"
+        "\\tGfLogInfo(\"Android manages thread placement; leaving affinity to the OS scheduler.\\\\n\");\\n"
+        "\\treturn false;\\n"
+        "#elif defined(linux) || defined(__linux__) || defined(__FreeBSD__)",
+    )
+    staged[path] = text
+
     # Android extracts no plug-ins to writable app storage. The app's
     # arm64-v8a JNI directory already contains every engine .so. Preserve the
     # standard module path first, then fall back to the flat nativeLibraryDir.
