@@ -401,6 +401,7 @@ def main() -> int:
         '#include "glfeatures.h"\n\n'
         '#if defined(__ANDROID__)\n'
         '#include <gl4esinit.h>\n'
+        'SDL_Window* GfScrGetMainWindow();\n'
         'static bool GfScrGL4ESInitialized = false;\n'
         'static void* GfScrGL4ESGetProcAddress(const char* name)\n'
         '{\n    return SDL_GL_GetProcAddress(name);\n}\n'
