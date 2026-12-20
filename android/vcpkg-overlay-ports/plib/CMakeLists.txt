@@ -255,6 +255,7 @@ set(ssg_SOURCES
 
 set(ssg_HEADERS
     src/ssg/ssg.h
+    src/ssg/ssgconf.h
     src/ssg/ssg3ds.h
     src/ssg/ssgKeyFlier.h
     src/ssg/ssgLoaderWriterStuff.h
