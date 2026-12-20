@@ -2,51 +2,62 @@
 
 Updated: 20 December 2026
 
-## Completed in this integration milestone
+## Verified foundation
 
-- The Android patcher now supports the project's vendored engine directory.
-  For a vendored checkout, it validates the engine revision using the exact
-  pinned commit in `docs/ENGINE_SOURCE.md`; it no longer assumes a nested
-  `.git` directory exists.
-- The Android GL4ES/GLU foundation has been moved into the mainline integration
-  branch and fetches GL4ES at a fixed commit.
-- Texture activation is opt-in and guarded by
-  `SD_ENHANCED_TRACK_MATERIALS`, so a build without the optional texture
-  payload retains its original track textures.
-- CI is configured to apply the patch to the vendored engine, verify
-  idempotence and whitespace, and compile GL4ES plus the GLU shim for
-  `arm64-v8a`.
+- The vendored Speed Dreams engine source is pinned to upstream commit
+  `9a702d031fb09f946865fdcf077e9c2c4886647e`.
+- GL4ES plus the GLU compatibility shim compiled for Android `arm64-v8a`
+  with NDK 27.2.12479018.
+- The engine patcher has passed syntax, application, idempotence and
+  whitespace checks.
+- The Android graphics path uses the legacy SSG renderer; desktop OSG and
+  Java TrackEditor are disabled in the Android build profile.
 
-## CI evidence
+## Full-engine build blocker and fix
 
-- Successful run: [Verify Android mainline foundation](https://github.com/worstpossibleuserlol/Speed-Dreams-Android/actions/runs/50593455517)
-- The run compiled `libGL.so` and `libspeed_dreams_glu_compat.a` for Android `arm64-v8a`.
-- This result covers GL4ES and the GLU shim only; it is not a full engine build.
+The first full-engine ARM64 dependency build reached PLIB and failed because
+PLIB's `fntTXF.cxx` included GL4ES' desktop `GL/glx.h`, which pulled in
+unavailable `X11/Xlib.h`.
 
-## Not completed
+The Android build branch now carries a pinned vcpkg overlay for PLIB. It
+provides a narrowly scoped GLX header for the sole PLIB call
+`glXGetCurrentContext()`, and the Android GL4ES target is configured to build
+its `NOX11` GLX stubs. This avoids introducing X11 into the Android target.
+The fix is not counted as verified until the next full CI run compiles PLIB
+and continues through the remaining dependencies and engine.
 
-| Area | Status |
+## Remaining APK prerequisites
+
+| Area | Current status |
 |---|---|
-| GL4ES + GLU Android ARM64 compile | **Passed** (NDK 27.2.12479018, `arm64-v8a`, API 26) |
-| Android patcher on vendored engine | **Passed**: syntax, patch application, GL4ES initializer, texture gate, idempotence and `git diff --check` |
-| Full Speed Dreams engine compile | Not yet attempted; Android dependency closure is incomplete |
-| Base game data | Separate pinned dependency; not integrated into app assets |
-| SDL Android Activity / app manifest | Not yet present |
-| Gradle APK packaging | Not yet present |
-| Device launch / touch controls / runtime profiling | Not yet tested |
+| GL4ES + GLU ARM64 compile | Passed |
+| Android PLIB/X11 compatibility | Fix committed; retest pending |
+| Full Speed Dreams engine compile | Pending |
+| Android app Activity / manifest | Not yet implemented |
+| SDL Android app lifecycle and input | Not yet implemented |
+| Runtime library staging and assets | Not yet implemented |
+| Gradle APK packaging | Not yet implemented |
+| APK inspection and install/launch test | Not yet implemented |
+| Visual profiling on Mali device | Not yet implemented |
 
-## Full-engine dependency work still required
+## Graphics and physics status
 
-The current upstream engine CMake has mandatory references to PLIB, SDL2,
-SDL2_mixer, PNG/JPEG, CURL and FreeSOLID, with additional audio/network/image
-dependencies depending on selected options. The Android availability,
-configuration and link behavior of these libraries must be verified as a
-coherent ARM64 dependency set before the full engine is added to the Android
-superbuild. A GL4ES-only check is not evidence that the engine compiles.
+The 100-material set, additional CC0 source libraries, HDRI libraries and one
+showcase vehicle source are pinned. Shader files are prototypes, not integrated
+SSG renderer materials. The content bundle workflow is separate from the
+native compile.
 
-The source tree's upstream submodule pins include:
+The 200-item goal means an audited content catalogue, not 200 already drivable
+cars or 200 completed physics/graphics features. Every imported car needs a
+license check, conversion, vehicle config, collision setup and runtime test.
+Tire temperature/wear, weather coupling and soft-body deformation still need
+actual simulation and rendering implementation.
 
-- FreeSOLID: `2c0071923be6afb487ed4e3b84da501f0a2e7e2d`
-- Speed Dreams data: `dd1cce133c0fd94f8535803fe5fd60ed338fe401`
+## Target hardware
 
-They remain separate from the vendored engine snapshot.
+- Minimum target: MediaTek Dimensity 6400.
+- Recommended target: MediaTek Dimensity 7050.
+
+These remain targets, not measured compatibility claims. Optimization should
+retain visible quality and focus on culling, batching, streaming, mipmaps,
+loading and CPU/GPU frame-time reductions.
