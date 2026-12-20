@@ -49,6 +49,11 @@ jobs:
         with:
           python-version: "3.x"
 
+      - name: Validate the 200-map material manifest
+        run: |
+          python -m py_compile android/download-materials.py
+          python android/download-materials.py --validate-only
+
       - name: Verify and patch vendored engine source
         run: |
           python -m py_compile android/patch-engine.py
@@ -141,6 +146,17 @@ jobs:
           for library in libmain.so libGL.so ssggraph.so snddefault.so simuv5.so legacymenu.so libc++_shared.so; do
             grep -q "lib/arm64-v8a/$library" apk-contents.txt
           done
+          grep -q "assets/speed-dreams-data/sd-enhanced/MANIFEST.json" apk-contents.txt
+          grep -q "assets/speed-dreams-libs/modules/graphic/ssggraph.so" apk-contents.txt
+          unzip -p "$apk" assets/speed-dreams-data/sd-enhanced/MANIFEST.json > material-manifest.json
+          python - <<'PY'
+          import json
+          with open("material-manifest.json", encoding="utf-8") as stream:
+              manifest = json.load(stream)
+          assert manifest["count"] == 200, manifest.get("count")
+          assert len(manifest["materials"]) == 200
+          print("Verified 200 CC0 material maps in the APK.")
+          PY
           aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print -quit)"
           test -n "$aapt"
           "$aapt" dump badging "$apk" | grep -E "package:|sdkVersion:"
