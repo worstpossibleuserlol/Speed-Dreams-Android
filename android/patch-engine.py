@@ -548,7 +548,7 @@ def main() -> int:
         text,
         "int\nmain(int argc, char *argv[])",
         "#if defined(__ANDROID__)\n"
-        'extern "C" int SDL_main(int argc, char *argv[])\n'
+        'extern "C" __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])\n'
         "#else\n"
         "int\nmain(int argc, char *argv[])\n"
         "#endif",
