@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -64,7 +65,7 @@ def get_json(url: str) -> dict:
 
 def resolve_tonemapped(selection: dict) -> dict:
     asset_id = selection.get("asset_id")
-    if not isinstance(asset_id, str) or not asset_id.isalnum() and "_" not in asset_id:
+    if not isinstance(asset_id, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_]{0,63}", asset_id):
         raise ImportErrorSafe("invalid Poly Haven asset id")
     info = get_json(f"https://api.polyhaven.com/info/{asset_id}")
     files = get_json(f"https://api.polyhaven.com/files/{asset_id}")
@@ -155,7 +156,9 @@ def download(meta: dict, target: Path) -> dict:
     if md5 != meta["md5"]:
         part.unlink(missing_ok=True)
         raise ImportErrorSafe("provider MD5 verification failed")
-    if not part.read_bytes()[:3] == b"\xff\xd8\xff":
+    with part.open("rb") as stream:
+        signature = stream.read(3)
+    if signature != b"\\xff\\xd8\\xff":
         part.unlink(missing_ok=True)
         raise ImportErrorSafe("provider file is not a JPEG")
     os.replace(part, target)
