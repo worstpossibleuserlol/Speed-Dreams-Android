@@ -565,11 +565,11 @@ def main() -> int:
         path,
         text,
         """	ossModLibPathName << GfLibDir() << "modules/" << strModCatName << "/"
-						  <<  strModName << DLLEXT;
+					  <<  strModName << DLLEXT;
 
 	return GfFileExists(ossModLibPathName.str().c_str());""",
         """	ossModLibPathName << GfLibDir() << "modules/" << strModCatName << "/"
-						  <<  strModName << DLLEXT;
+					  <<  strModName << DLLEXT;
 
 #ifdef __ANDROID__
 	if (!GfFileExists(ossModLibPathName.str().c_str()))
