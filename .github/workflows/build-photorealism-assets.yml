@@ -1,0 +1,143 @@
+name: Build photorealism asset bundle
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-photorealism-assets.yml"
+      - ".gitmodules"
+      - "assets/**"
+      - "tools/import_speed_dreams_content.py"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: photorealism-assets-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  bundle:
+    name: Fetch, verify and publish pinned assets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Check out repository without submodules
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          submodules: false
+
+      - name: Install archive tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes zstd
+
+      - name: Fetch pinned CC0 source repositories
+        shell: bash
+        run: |
+          set -euo pipefail
+          paths=(
+            assets/vendor/ambientcg-asphalt
+            assets/vendor/polyhaven-ground-terrain
+            assets/vendor/ambientcg-painted-metal
+            assets/vendor/ambientcg-tiles
+            assets/vendor/polyhaven-stone
+            assets/vendor/ambientcg-concrete
+            assets/vendor/ambientcg-plastic
+            assets/vendor/ambientcg-fabric
+            assets/vendor/ambientcg-wood
+            assets/vendor/polyhaven-hdri-pure-skies
+            assets/vendor/polyhaven-hdri-studio
+            assets/vendor/polyhaven-hdri-fields-countryside
+            assets/vendor/spectral-gt-rs
+          )
+          git submodule sync
+          git submodule update --init --depth 1 --jobs 4 -- "${paths[@]}"
+
+          : > SOURCE-CHECKOUT.txt
+          for path in "${paths[@]}"; do
+            test -d "$path"
+            file_count="$(find "$path" -type f ! -path '*/.git/*' | wc -l)"
+            test "$file_count" -gt 0
+            printf '%s\t%s files\n' "$path" "$file_count" | tee -a SOURCE-CHECKOUT.txt
+          done
+
+      - name: Import separately licensed official car and track packages
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p bundle/assets/catalogs bundle/assets/downloaded-content
+          if python3 tools/import_speed_dreams_content.py \
+            --kind all \
+            --manifest bundle/assets/catalogs/official-content.json \
+            --output-dir bundle/assets/downloaded-content \
+            --download; then
+            echo "Official package import completed; archives passed the importer's license, size and SHA-256 checks." > bundle/official-content-status.txt
+          else
+            echo "Official catalog import failed or was unavailable. The pinned CC0 source bundle will still be published; no unverified official archives are included." > bundle/official-content-status.txt
+          fi
+
+      - name: Assemble and split the source bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          paths=(
+            assets/vendor/ambientcg-asphalt
+            assets/vendor/polyhaven-ground-terrain
+            assets/vendor/ambientcg-painted-metal
+            assets/vendor/ambientcg-tiles
+            assets/vendor/polyhaven-stone
+            assets/vendor/ambientcg-concrete
+            assets/vendor/ambientcg-plastic
+            assets/vendor/ambientcg-fabric
+            assets/vendor/ambientcg-wood
+            assets/vendor/polyhaven-hdri-pure-skies
+            assets/vendor/polyhaven-hdri-studio
+            assets/vendor/polyhaven-hdri-fields-countryside
+            assets/vendor/spectral-gt-rs
+          )
+          mkdir -p release-bundle
+          cp SOURCE-CHECKOUT.txt release-bundle/
+          cp bundle/official-content-status.txt release-bundle/
+          if [ -d bundle/assets/catalogs ]; then
+            cp -a bundle/assets/catalogs release-bundle/
+          fi
+          if [ -d bundle/assets/downloaded-content ]; then
+            cp -a bundle/assets/downloaded-content release-bundle/
+          fi
+
+          # Stream the pinned source trees directly into zstd and split output;
+          # this avoids making a second uncompressed copy of multi-GB libraries.
+          tar --exclude='.git' --exclude='*/.git' -cf - "${paths[@]}" release-bundle \
+            | zstd -T0 -3 \
+            | split --bytes=1800M --numeric-suffixes=001 --suffix-length=3 - photorealism-assets.tar.zst.part-
+
+          test -n "$(find . -maxdepth 1 -name 'photorealism-assets.tar.zst.part-*' -print -quit)"
+          sha256sum photorealism-assets.tar.zst.part-* > SHA256SUMS
+          du -h photorealism-assets.tar.zst.part-* | tee BUNDLE-SIZES.txt
+
+      - name: Publish GitHub Release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="photorealism-assets-${GITHUB_SHA:0:12}"
+          notes="$(mktemp)"
+          cat > "$notes" <<'NOTES'
+          Pinned photorealism source libraries and any official car/track packages that passed the repository importer's license, HTTPS, size and SHA-256 checks.
+
+          Download every photorealism-assets.tar.zst.part-* file plus SHA256SUMS. Reassemble in filename order:
+              cat photorealism-assets.tar.zst.part-* > photorealism-assets.tar.zst
+              sha256sum -c SHA256SUMS
+              zstd -d photorealism-assets.tar.zst -o photorealism-assets.tar
+              tar -xf photorealism-assets.tar
+
+          The bundle excludes the separately licensed Speed Dreams base-data submodule. Source assets are not yet all converted or connected to the game renderer.
+          NOTES
+          gh release create "$tag" photorealism-assets.tar.zst.part-* SHA256SUMS BUNDLE-SIZES.txt \
+            --title "Photorealism asset bundle ${GITHUB_SHA:0:12}" \
+            --notes-file "$notes"
+          rm -f "$notes"
