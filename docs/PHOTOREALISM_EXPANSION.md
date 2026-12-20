@@ -29,6 +29,14 @@ or asset count as proof that a feature works in-game.
 This is a lightweight cockpit effect for the existing fixed-function renderer;
 it is not a glass refraction or physically simulated fluid solver.
 
+### Official vehicle and track content
+- Added a safe archive installer for the verified 73-car / 74-track catalog.
+- ZIP and TAR extraction rejects traversal, symlinks, hardlinks, special files,
+  duplicate paths, oversized entries and hash/size mismatches.
+- Package license and source metadata are written into the installed game data.
+- The Android build now downloads and stages these packages; CI must pass before
+  the complete pack set is considered integrated.
+
 ### Android shell UI
 - The first-run installer has a branded title, edition subtitle, clearer
   install status and a tinted progress indicator.
@@ -39,8 +47,10 @@ it is not a glass refraction or physically simulated fluid solver.
   project foundation.
 - The existing 200-entry CC0 material catalogue remains intact.
 - The verified official content set contains 73 car packages and 74 track
-  packages. These are source packages; they are not all converted to Android
-  runtime content or embedded in the APK.
+  packages. This branch adds a safe ZIP/TAR installer that verifies each
+  archive hash again, rejects path traversal and special files, extracts into
+  the runtime cars/tracks roots, and records per-package license provenance.
+  CI must validate the complete package set before it is claimed as integrated.
 - The SSG selector currently replaces selected diffuse maps. Companion maps
   and the PBR shader prototypes are not yet a fully integrated multi-channel
   material renderer.
