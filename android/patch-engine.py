@@ -339,6 +339,43 @@ def main() -> int:
         "      TARGET_LINK_LIBRARIES(${TARGET} GL)\n"
         "    ENDIF(ANDROID)",
     )
+    # The legacy FindSDL2_mixer module links a raw static archive path and
+    # drops the static Vorbis dependency exported by vcpkg's package config.
+    # Android must link the imported SDL2_mixer target (and its Vorbis target).
+    mixer_old = (
+        "MACRO(ADD_SDL2_MIXER_LIBRARY TARGET)\\n"
+        "\\n  FIND_PACKAGE(SDL2_mixer)\\n"
+        "\\n  IF(SDL2_MIXER_FOUND)\\n"
+        "    TARGET_LINK_LIBRARIES(${TARGET} ${SDL2_MIXER_LIBRARY})\\n"
+        "  ELSE(SDL2_MIXER_FOUND)\\n"
+        "    MESSAGE(FATAL_ERROR \\"Cannot find SDL2_mixer library\\")\\n"
+        "  ENDIF(SDL2_MIXER_FOUND)\\n"
+        "\\nENDMACRO(ADD_SDL2_MIXER_LIBRARY TARGET)"
+    )
+    mixer_new = (
+        "MACRO(ADD_SDL2_MIXER_LIBRARY TARGET)\\n"
+        "  IF(ANDROID)\\n"
+        "    FIND_PACKAGE(SDL2_mixer CONFIG REQUIRED)\\n"
+        "    FIND_PACKAGE(Vorbis CONFIG REQUIRED)\\n"
+        "    IF(TARGET SDL2_mixer::SDL2_mixer)\\n"
+        "      TARGET_LINK_LIBRARIES(${TARGET} SDL2_mixer::SDL2_mixer)\\n"
+        "    ELSEIF(TARGET SDL2_mixer::SDL2_mixer-static)\\n"
+        "      TARGET_LINK_LIBRARIES(${TARGET} SDL2_mixer::SDL2_mixer-static)\\n"
+        "    ELSE()\\n"
+        "      MESSAGE(FATAL_ERROR \\"vcpkg SDL2_mixer CMake target was not exported\\")\\n"
+        "    ENDIF()\\n"
+        "    TARGET_LINK_LIBRARIES(${TARGET} Vorbis::vorbisfile)\\n"
+        "  ELSE()\\n"
+        "    FIND_PACKAGE(SDL2_mixer)\\n"
+        "    IF(SDL2_MIXER_FOUND)\\n"
+        "      TARGET_LINK_LIBRARIES(${TARGET} ${SDL2_MIXER_LIBRARY})\\n"
+        "    ELSE(SDL2_MIXER_FOUND)\\n"
+        "      MESSAGE(FATAL_ERROR \\"Cannot find SDL2_mixer library\\")\\n"
+        "    ENDIF(SDL2_MIXER_FOUND)\\n"
+        "  ENDIF()\\n"
+        "ENDMACRO(ADD_SDL2_MIXER_LIBRARY TARGET)"
+    )
+    text = replace_exact(path, text, mixer_old, mixer_new)
     staged[path] = text
 
     # Skip X11 discovery on Android, but retain the Unix libdl check.
