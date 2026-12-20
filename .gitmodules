@@ -1,0 +1,3 @@
+[submodule "assets/vendor/polyhaven-ground-terrain"]
+	path = assets/vendor/polyhaven-ground-terrain
+	url = https://github.com/zuujis-cc0/polyhaven-textures-ground-and-terrain-4.git
