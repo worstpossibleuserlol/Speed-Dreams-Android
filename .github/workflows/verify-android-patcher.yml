@@ -58,3 +58,69 @@ jobs:
           after="$(git -C engine/speed-dreams-code diff --binary | sha256sum | cut -d' ' -f1)"
           test "$before" = "$after"
           git -C engine/speed-dreams-code diff --check
+
+  gl4es-arm64:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out Android foundation branch
+        uses: actions/checkout@v4
+
+      - name: Initialize pinned GL4ES source
+        run: git submodule update --init third_party/gl4es
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK
+        run: |
+          sdkmanager --install "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Configure GL4ES and GLU compatibility shim for arm64-v8a
+        shell: bash
+        run: |
+          set -euo pipefail
+          harness="$RUNNER_TEMP/gl4es-android-harness"
+          mkdir -p "$harness"
+          cat > "$harness/CMakeLists.txt" <<'CMAKE'
+          cmake_minimum_required(VERSION 3.22.1)
+          project(SpeedDreamsGL4ESAndroidCheck LANGUAGES C CXX)
+
+          set(ANDROID ON CACHE BOOL "Android target" FORCE)
+          set(NOX11 ON CACHE BOOL "No X11" FORCE)
+          set(NOEGL ON CACHE BOOL "Use SDL-provided context" FORCE)
+          set(DEFAULT_ES 2 CACHE STRING "GLES2" FORCE)
+          set(USE_ANDROID_LOG ON CACHE BOOL "Android logcat" FORCE)
+          set(GL4ES_AS_LIB ON CACHE BOOL "Build GL4ES as part of harness" FORCE)
+
+          set(GL4ES_SOURCE "${CMAKE_CURRENT_LIST_DIR}/../../third_party/gl4es")
+          set(GL4ES_INCLUDE_DIR "${GL4ES_SOURCE}/include")
+          list(PREPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/../../android/cmake")
+
+          add_subdirectory("${GL4ES_SOURCE}" "${CMAKE_BINARY_DIR}/gl4es")
+          set_target_properties(GL PROPERTIES OUTPUT_NAME GL SUFFIX ".so")
+
+          add_library(speed_dreams_glu_compat STATIC
+            "${CMAKE_CURRENT_LIST_DIR}/../../android/src/glu_compat.cpp")
+          target_include_directories(speed_dreams_glu_compat PUBLIC "${GL4ES_INCLUDE_DIR}")
+          target_link_libraries(speed_dreams_glu_compat PUBLIC GL)
+
+          find_package(OpenGL 2.1.0 REQUIRED)
+          CMAKE
+          cmake -S "$harness" -B "$RUNNER_TEMP/gl4es-android-build" \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-26 \
+            -DCMAKE_BUILD_TYPE=Release
+
+      - name: Compile GL4ES and GLU shim for Android ARM64
+        run: cmake --build "$RUNNER_TEMP/gl4es-android-build" --parallel 2
+
+      - name: Verify native library outputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          find "$RUNNER_TEMP/gl4es-android-build" -type f \
+            \( -name 'libGL.so' -o -name 'libGL.so.1' -o -name 'libspeed_dreams_glu_compat.a' \) -print
+          test -f "$RUNNER_TEMP/gl4es-android-build/gl4es/src/libGL.so" \
+            || find "$RUNNER_TEMP/gl4es-android-build" -name 'libGL.so*' -print -quit | grep -q .
