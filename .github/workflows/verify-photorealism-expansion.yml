@@ -1,0 +1,69 @@
+name: Verify photorealism expansion systems
+
+on:
+  push:
+    branches:
+      - graphics/photorealism-expansion-1000
+    paths:
+      - .github/workflows/verify-photorealism-expansion.yml
+      - android/patch-engine.py
+      - android/texture-materials.txt
+      - android/tests/**
+      - assets/polyhaven/**
+      - engine/speed-dreams-code/src/modules/simu/simuv5/**
+      - engine/speed-dreams-code/src/modules/graphic/ssggraph/**
+      - tools/import_polyhaven_assets.py
+      - tools/tests/**
+  pull_request:
+    branches:
+      - main
+    paths:
+      - .github/workflows/verify-photorealism-expansion.yml
+      - android/patch-engine.py
+      - android/texture-materials.txt
+      - android/tests/**
+      - assets/polyhaven/**
+      - engine/speed-dreams-code/src/modules/simu/simuv5/**
+      - engine/speed-dreams-code/src/modules/graphic/ssggraph/**
+      - tools/import_polyhaven_assets.py
+      - tools/tests/**
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Validate Python sources and material selector
+        run: |
+          python -m py_compile android/patch-engine.py
+          python -m py_compile tools/import_polyhaven_assets.py
+          python android/download-materials.py --validate-only
+          python android/patch-engine.py engine/speed-dreams-code
+          git diff --check
+
+      - name: Test asset installers and importers
+        run: |
+          python -m unittest discover -s android/tests -p 'test_official_content_installer.py' -v
+          python -m unittest discover -s tools/tests -p 'test_polyhaven_highres_importer.py' -v
+
+      - name: Test wet-surface and brake thermal simulation helpers
+        run: |
+          g++ -std=c++11 -Wall -Wextra -Werror \
+            android/tests/weather_surface_test.cpp \
+            -o /tmp/weather_surface_test
+          /tmp/weather_surface_test
+          g++ -std=c++11 -Wall -Wextra -Werror \
+            android/tests/brake_thermal_test.cpp \
+            -o /tmp/brake_thermal_test
+          /tmp/brake_thermal_test
