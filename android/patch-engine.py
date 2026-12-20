@@ -340,41 +340,41 @@ def main() -> int:
         "    ENDIF(ANDROID)",
     )
     # The legacy FindSDL2_mixer module links a raw static archive path and
-    # drops the static Vorbis dependency exported by vcpkg's package config.
-    # Android must link the imported SDL2_mixer target (and its Vorbis target).
-    mixer_old = (
-        "MACRO(ADD_SDL2_MIXER_LIBRARY TARGET)\\n"
-        "\\n  FIND_PACKAGE(SDL2_mixer)\\n"
-        "\\n  IF(SDL2_MIXER_FOUND)\\n"
-        "    TARGET_LINK_LIBRARIES(${TARGET} ${SDL2_MIXER_LIBRARY})\\n"
-        "  ELSE(SDL2_MIXER_FOUND)\\n"
-        "    MESSAGE(FATAL_ERROR \\"Cannot find SDL2_mixer library\\")\\n"
-        "  ENDIF(SDL2_MIXER_FOUND)\\n"
-        "\\nENDMACRO(ADD_SDL2_MIXER_LIBRARY TARGET)"
-    )
-    mixer_new = (
-        "MACRO(ADD_SDL2_MIXER_LIBRARY TARGET)\\n"
-        "  IF(ANDROID)\\n"
-        "    FIND_PACKAGE(SDL2_mixer CONFIG REQUIRED)\\n"
-        "    FIND_PACKAGE(Vorbis CONFIG REQUIRED)\\n"
-        "    IF(TARGET SDL2_mixer::SDL2_mixer)\\n"
-        "      TARGET_LINK_LIBRARIES(${TARGET} SDL2_mixer::SDL2_mixer)\\n"
-        "    ELSEIF(TARGET SDL2_mixer::SDL2_mixer-static)\\n"
-        "      TARGET_LINK_LIBRARIES(${TARGET} SDL2_mixer::SDL2_mixer-static)\\n"
-        "    ELSE()\\n"
-        "      MESSAGE(FATAL_ERROR \\"vcpkg SDL2_mixer CMake target was not exported\\")\\n"
-        "    ENDIF()\\n"
-        "    TARGET_LINK_LIBRARIES(${TARGET} Vorbis::vorbisfile)\\n"
-        "  ELSE()\\n"
-        "    FIND_PACKAGE(SDL2_mixer)\\n"
-        "    IF(SDL2_MIXER_FOUND)\\n"
-        "      TARGET_LINK_LIBRARIES(${TARGET} ${SDL2_MIXER_LIBRARY})\\n"
-        "    ELSE(SDL2_MIXER_FOUND)\\n"
-        "      MESSAGE(FATAL_ERROR \\"Cannot find SDL2_mixer library\\")\\n"
-        "    ENDIF(SDL2_MIXER_FOUND)\\n"
-        "  ENDIF()\\n"
-        "ENDMACRO(ADD_SDL2_MIXER_LIBRARY TARGET)"
-    )
+    # drops vcpkg's static Vorbis dependency. Use the exported config targets.
+    mixer_old = """MACRO(ADD_SDL2_MIXER_LIBRARY TARGET)
+
+  FIND_PACKAGE(SDL2_mixer)
+
+  IF(SDL2_MIXER_FOUND)
+    TARGET_LINK_LIBRARIES(@TARGET@ @MIXER_LIBRARY@)
+  ELSE(SDL2_MIXER_FOUND)
+    MESSAGE(FATAL_ERROR "Cannot find SDL2_mixer library")
+  ENDIF(SDL2_MIXER_FOUND)
+
+ENDMACRO(ADD_SDL2_MIXER_LIBRARY TARGET)"""
+    mixer_new = """MACRO(ADD_SDL2_MIXER_LIBRARY TARGET)
+  IF(ANDROID)
+    FIND_PACKAGE(SDL2_mixer CONFIG REQUIRED)
+    FIND_PACKAGE(Vorbis CONFIG REQUIRED)
+    IF(TARGET SDL2_mixer::SDL2_mixer)
+      TARGET_LINK_LIBRARIES(@TARGET@ SDL2_mixer::SDL2_mixer)
+    ELSEIF(TARGET SDL2_mixer::SDL2_mixer-static)
+      TARGET_LINK_LIBRARIES(@TARGET@ SDL2_mixer::SDL2_mixer-static)
+    ELSE()
+      MESSAGE(FATAL_ERROR "vcpkg SDL2_mixer CMake target was not exported")
+    ENDIF()
+    TARGET_LINK_LIBRARIES(@TARGET@ Vorbis::vorbisfile)
+  ELSE()
+    FIND_PACKAGE(SDL2_mixer)
+    IF(SDL2_MIXER_FOUND)
+      TARGET_LINK_LIBRARIES(@TARGET@ @MIXER_LIBRARY@)
+    ELSE(SDL2_MIXER_FOUND)
+      MESSAGE(FATAL_ERROR "Cannot find SDL2_mixer library")
+    ENDIF(SDL2_MIXER_FOUND)
+  ENDIF()
+ENDMACRO(ADD_SDL2_MIXER_LIBRARY TARGET)"""
+    mixer_old = mixer_old.replace("@TARGET@", "$" + "{TARGET}").replace("@MIXER_LIBRARY@", "$" + "{SDL2_MIXER_LIBRARY}")
+    mixer_new = mixer_new.replace("@TARGET@", "$" + "{TARGET}").replace("@MIXER_LIBRARY@", "$" + "{SDL2_MIXER_LIBRARY}")
     text = replace_exact(path, text, mixer_old, mixer_new)
     staged[path] = text
 
