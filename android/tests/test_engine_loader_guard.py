@@ -44,6 +44,22 @@ class Ac3dMaterialBoundsTests(unittest.TestCase):
         self.assertLess(guard, index_read)
         self.assertIn("referenceCount > MAX_SAFE_AC3D_REFS", body)
 
+    def test_strip_geometry_requires_a_valid_vertex_table(self):
+        body = self.text.split("static int do_kids ( char *s )", 1)[1].split(
+            "static int do_ignore", 1
+        )[0]
+        guard = body.index("if (nv <= 0 || !vtab")
+        allocation = body.index("new ssgVertexArray(totalnv)", guard)
+        self.assertLess(guard, allocation)
+
+    def test_embedded_data_buffer_ownership_is_preserved(self):
+        body = self.text.split("static int do_data     ( char *s )", 1)[1].split(
+            "static int do_texture", 1
+        )[0]
+        transfer = body.index("current_options->createBranch(current_data)")
+        self.assertIn("current_data = 0;", body[transfer:])
+        self.assertNotIn("delete [] current_data;", body[transfer:])
+
     def test_surface_child_and_embedded_data_counts_are_bounded(self):
         self.assertIn("surfaceCount > MAX_SAFE_AC3D_SURFACES", self.text)
         self.assertIn("childCount > MAX_SAFE_AC3D_CHILDREN", self.text)

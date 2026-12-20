@@ -683,7 +683,7 @@ static int do_data     ( char *s )
     current_branch = br;
   }
 
-  delete [] current_data;
+  // createBranch takes ownership of the successfully parsed data buffer.
   current_data = 0;
   return PARSE_CONT;
 }
@@ -1275,6 +1275,14 @@ static int do_kids ( char *s )
 
     if (last_num_kids == 0 && usestrip && !inGroup)
     {
+        if (nv <= 0 || !vtab || !ntab || !t0tab || !t1tab
+            || !t2tab || !t3tab || !vertlist || !striplist)
+        {
+            ulSetError(UL_FATAL, "ac_to_gl: strip geometry has no valid vertex table.");
+            loader_failed = true;
+            return PARSE_POP;
+        }
+
         ssgVertexArray *vlist = new ssgVertexArray(totalnv);
         ssgNormalArray *nrm = new ssgNormalArray(totalnv);
 

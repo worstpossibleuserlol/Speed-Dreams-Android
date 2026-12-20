@@ -55,10 +55,11 @@ it is not a glass refraction or physically simulated fluid solver.
 - The AC3D model loader now bounds-checks its fixed material table, rejects
   out-of-range material indices with a safe neutral material, and preserves
   material numbering when a malformed MATERIAL entry is encountered.
-- It also bounds vertex/reference/surface/child/data counts, checks truncated
-  records, and validates each face vertex index before indexing model arrays.
-  Malformed or oversized model files are rejected rather than allowed to
-  scribble over adjacent memory.
+- It also bounds vertex/reference/surface/child/embedded-data counts,
+  checks truncated records, validates each face vertex index before indexing
+  model arrays, and validates strip geometry before building its vertex
+  arrays. Malformed or oversized model files are rejected rather than allowed
+  to corrupt adjacent memory.
 
 ### Android shell UI
 - The first-run installer has a branded title, edition subtitle, clearer
