@@ -379,6 +379,7 @@ void cGrScreen::camDraw(tSituation *s)
         // angle the rain for 1st person views
         grRain.drawPrecipitation(grTrack->local.rain, 1.0, 0.0,
             curCar->_roll * SG_RADIANS_TO_DEGREES, 0.0, curCar->_speed_x);
+        grRain.drawWindshieldEffects(grTrack->local.rain, 1.0, curCar->_speed_x);
     }
     else
         grRain.drawPrecipitation(grTrack->local.rain, 1.0, 0.0, 0.0, 0.0, 0.0);

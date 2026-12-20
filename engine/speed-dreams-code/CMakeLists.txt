@@ -142,6 +142,10 @@ ENDIF()
 CONFIGURE_FILE(${CMAKE_CURRENT_SOURCE_DIR}/cmake/config.h.in.cmake
                ${CMAKE_CURRENT_BINARY_DIR}/config.h)
 
+# Every engine target needs the generated config.h from this engine build tree.
+# CMAKE_BINARY_DIR belongs to the outer Android superbuild and is not this path.
+INCLUDE_DIRECTORIES(${CMAKE_CURRENT_BINARY_DIR})
+
 # Generate DOxygen configuration file
 CONFIGURE_FILE(${CMAKE_CURRENT_SOURCE_DIR}/cmake/doxygenconfig.in.cmake
                ${CMAKE_CURRENT_BINARY_DIR}/doxygen_config @ONLY)
@@ -180,12 +184,16 @@ if(WIN32)
    copy_dll(moto)
 endif()
 
-# Must be the last ADD_SUBDIRECTORY for FIXUP_BUNDLE to work
-ADD_SUBDIRECTORY(packaging)
+# Desktop installers and CPack resource files are not part of Android's
+# Gradle APK packaging pipeline.
+IF(NOT ANDROID)
+   # Must be the last ADD_SUBDIRECTORY for FIXUP_BUNDLE to work
+   ADD_SUBDIRECTORY(packaging)
 
-IF(OPTION_CHECK_CONTENTS)
-   INCLUDE(cmake/prerelease.cmake)
-ENDIF(OPTION_CHECK_CONTENTS)
+   IF(OPTION_CHECK_CONTENTS)
+      INCLUDE(cmake/prerelease.cmake)
+   ENDIF(OPTION_CHECK_CONTENTS)
 
-INCLUDE(cpack/common.cmake)
-INCLUDE(CPack)
+   INCLUDE(cpack/common.cmake)
+   INCLUDE(CPack)
+ENDIF()

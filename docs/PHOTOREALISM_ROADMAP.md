@@ -6,7 +6,7 @@ Target a modern, high-detail open-road racing presentation inspired by the visua
 
 ## Content pinned in this branch
 
-- 100 selected CC0 PBR material folders: asphalt, painted metal, tiles and terrain.
+- 200 selected CC0 material variants across nine groups: 23 asphalt, 18 painted metal, 30 tiles, 29 terrain, 20 stone, 20 concrete, 20 plastic, 20 fabric and 20 wood. The Android material downloader currently stages each selected 2K diffuse map with a SHA-256 manifest; normal, roughness, AO, metalness and displacement maps remain a later renderer/data integration step.
 - Additional CC0 libraries for stone, concrete, plastic, fabric, wood and outdoor / studio HDR environments.
 - One CC0 showcase sports-car GLB with editable source.
 - The separate Speed Dreams base-data repository.
@@ -16,7 +16,9 @@ See the assets README for the pinned source libraries and checkout commands.
 
 ## Renderer work
 
-The Android graphics path currently targets the legacy SSG renderer through GL4ES. The GLSL ES 1.00 shaders in assets/shaders/gles2 are prototypes only. They are not connected to SSG draw calls, material metadata or the Android runtime yet.
+The Android graphics path targets the legacy SSG renderer through GL4ES. The 200-entry material selector is patched into the live SSG AC3D track texture loader: it deterministically chooses category-matched diffuse maps for environment surfaces while preserving vehicle artwork and vehicle-specific maps. The matching 2K source folders are pinned by commit, the build validates their available normal/roughness/AO/metalness channels, and APK staging copies those files plus their CC0 license texts.
+
+The GLSL ES 1.00 shaders in `assets/shaders/gles2` remain prototypes only. They are not connected to SSG draw calls or material metadata. The current renderer path consumes the selected diffuse maps; do not describe the companion maps as active normal-mapped / metallic-roughness rendering yet.
 
 The material shader prototype defines:
 - Base colour / albedo.
@@ -50,7 +52,7 @@ Priorities:
 4. Suspension travel, damper response, wheel alignment and chassis load transfer.
 5. Vehicle-specific collision zones, deformable visual panels and detachable cosmetic components.
 
-The current collision / vehicle model is not a BeamNG-style soft-body system. Full body deformation is a separate engineering milestone requiring deformable mesh topology, constraints, damage persistence, safe collision limits and per-model authoring. Do not advertise dents, detachment or soft-body crashes until those functions work in-game.
+The current collision / vehicle model is not a BeamNG-style soft-body system. Full body deformation is a separate engineering milestone requiring deformable mesh topology, constraints, damage persistence, safe collision limits and per-model authoring. The Android recompile has not yet added deformable body panels, detachable cosmetic parts, or new damage persistence. Do not advertise dents, detachment or soft-body crashes until those functions work in-game.
 
 ## Medium optimization, with no visible downgrade
 
@@ -73,8 +75,15 @@ Do not quietly lower texture quality, disable reflections, remove weather or red
 | Minimum | MediaTek Dimensity 6400 |
 | Recommended | MediaTek Dimensity 7050 |
 
-These are project targets, not verified compatibility claims. The full Android engine build currently fails during PLIB dependency compilation. There is no full-game render, device benchmark or APK yet.
+These are project targets, not verified compatibility claims. The full Speed Dreams engine ARM64 compile and debug APK packaging passed in GitHub Actions run 50630554464, including native-module, 200-material, APK-content and 16 KB alignment checks. The current weather and official-content expansion is being revalidated in a new CI run. Physical-device launch, full-game rendering and device benchmarks remain unverified.
 
 ## Acceptance gates
 
 A feature is complete only when its source and license are recorded, its asset loads in the runtime, the renderer shows it, the relevant code passes automated checks, and representative Android devices pass visual, stability and frame-time checks.
+
+
+## Verified content acquisition
+
+The official-content importer has verified 73 car archives and 74 track archives using HTTPS, declared-size, license and SHA-256 checks. The Android expansion now includes a separate safe installer that rechecks hashes, rejects unsafe archive entries, extracts the packages into the runtime cars/tracks roots and records license provenance. The new APK workflow downloads and stages these packages; this integration is pending the current CI run.
+
+The separate photorealism source bundle contains the pinned source repositories and their license/notice files. It is a source bundle, not a ready-to-use game installation, and its showcase sports-car model is not a drivable vehicle by itself.

@@ -1,0 +1,119 @@
+# Photorealism expansion
+
+Updated: 20 December 2026
+
+This work extends the existing Speed Dreams engine and Android port. It does
+not replace the engine with a new renderer, and it does not treat a checklist
+or asset count as proof that a feature works in-game.
+
+## Implemented in this branch
+
+### Wet-road handling
+- Each simulated wheel now tracks a bounded contact-patch water-film value.
+- Water accumulates with rain and drains with wheel speed, tread depth and the
+  configured tyre tread-drain factor.
+- Compound grip blends between dry and wet friction using the accumulated
+  film instead of switching immediately from the global rain scalar.
+- A bounded high-speed aquaplaning penalty increases with water film and tread
+  wear.
+- A standalone C++ unit test covers dry conditions, rain accumulation,
+  drying, tread-dependent aquaplaning and value bounds.
+
+### Cockpit rain effects
+- First-person views receive a restrained screen-space windshield droplet
+  layer while the track is wet.
+- An automatic wiper sweep is driven by rain intensity.
+- The overlay saves and restores the legacy OpenGL state it changes and is
+  not drawn over chase or mirror cameras.
+
+This is a lightweight cockpit effect for the existing fixed-function renderer;
+it is not a glass refraction or physically simulated fluid solver.
+
+### Official vehicle and track content
+- Added a safe archive installer for the verified 73-car / 74-track catalog.
+- ZIP and TAR extraction rejects traversal, symlinks, hardlinks, special files,
+  duplicate paths, oversized entries and hash/size mismatches.
+- Package license and source metadata are written into the installed game data.
+- The Android build now downloads and stages these packages; CI must pass before
+  the complete pack set is considered integrated.
+
+### Android shell UI
+- The first-run installer has a branded title, edition subtitle, clearer
+  install status and a tinted progress indicator.
+
+## Existing foundation retained
+
+- The pinned Speed Dreams engine and Android ARM64 build pipeline remain the
+  project foundation.
+- The existing 200-entry CC0 material catalogue remains intact.
+- The verified official content set contains 73 car packages and 74 track
+  packages. This branch adds a safe ZIP/TAR installer that verifies each
+  archive hash again, rejects path traversal and special files, extracts into
+  the runtime cars/tracks roots, and records per-package license provenance.
+  CI must validate the complete package set before it is claimed as integrated.
+- The SSG selector currently replaces selected diffuse maps. Companion maps
+  and the PBR shader prototypes are not yet a fully integrated multi-channel
+  material renderer.
+
+## Photorealism engineering backlog
+
+The next work is grouped into systems with explicit acceptance gates:
+
+1. **Materials and surfaces:** import additional CC0 materials; keep source,
+   revision, license and per-file hashes; stage diffuse, normal, roughness,
+   ambient-occlusion and metalness maps; add material metadata and correct
+   channel use in SSG.
+2. **Resolution and streaming:** retain 2K/4K for common track assets; reserve
+   8K/12K+ for selected hero assets and close-up surfaces; build mip chains,
+   GPU-friendly compression, texture streaming and memory budgets. Never
+   upscale a small source and label it native 12K.
+3. **Vehicle geometry:** expand the legal car catalogue; audit each model's
+   scale, wheelbase, track width, wheel pivots, suspension travel, UVs,
+   normals, tangent data, glass, lamps, brake discs, underbody and cockpit.
+4. **Track environments:** add verified track packages, terrain blending,
+   road shoulders, kerbs, gravel traps, vegetation, trackside props, decals,
+   drainage, surface variation and better track lighting.
+5. **Lighting and reflections:** integrate a mobile-safe environment
+   reflection path, car-paint Fresnel/clearcoat, glass response, wet-road
+   reflections, shadow filtering and stable day/night lighting. Shader
+   prototypes alone do not pass this gate.
+6. **Weather:** couple rain rate, surface water, puddle persistence, drainage,
+   tyre spray, fog, clouds, windshield droplets and wiper state to the same
+   weather state.
+7. **Vehicle dynamics:** calibrate load-sensitive tyres, combined slip,
+   pressure, temperature, wear, tread drainage, suspension and aero. Any new
+   handling model must be compared against baseline telemetry and regression
+   tests.
+8. **Damage and small details:** add authored underbody parts, wheel-well
+   geometry, brake heat, dirt accumulation, paint chips, glass dirt and
+   damage states. Deformable body panels require a separate per-model system;
+   they are not claimed as implemented.
+9. **UI and controls:** modernize the Android first-run experience, touch
+   controls, HUD hierarchy, race setup, garage browsing, graphics options,
+   weather feedback and accessibility while retaining gamepad support.
+10. **Performance and quality assurance:** profile CPU/GPU frame time, shader
+    cost, texture residency, draw calls, memory, thermals and frame pacing on
+    the Dimensity 6400 minimum target and Dimensity 7050 recommended target.
+    Optimization must preserve the selected visible quality.
+
+## Resolution policy
+
+12K+ is an asset-source tier, not a universal runtime texture setting. A
+12K RGBA texture alone can consume hundreds of MiB before mipmaps and GPU
+copies. The project will retain very high-resolution source assets where
+licensed and useful, then stream and select resolution by projected screen
+coverage. The Android runtime must not load every 12K source at once.
+
+## Acceptance rules
+
+A feature is complete only when:
+- Its code and source asset are committed or pinned.
+- Its license and provenance are recorded.
+- Automated tests pass.
+- The Android ARM64 build passes.
+- The feature is visible or measurable in the actual game.
+- Relevant gameplay, stability, memory and frame-time checks pass.
+
+A successful APK compile does not prove photorealistic rendering or device
+compatibility. The new weather code must pass CI and then be validated in an
+in-game wet session on Android hardware.

@@ -2,51 +2,68 @@
 
 Updated: 20 December 2026
 
-## Completed in this integration milestone
+## Previously verified APK milestone
 
-- The Android patcher now supports the project's vendored engine directory.
-  For a vendored checkout, it validates the engine revision using the exact
-  pinned commit in `docs/ENGINE_SOURCE.md`; it no longer assumes a nested
-  `.git` directory exists.
-- The Android GL4ES/GLU foundation has been moved into the mainline integration
-  branch and fetches GL4ES at a fixed commit.
-- Texture activation is opt-in and guarded by
-  `SD_ENHANCED_TRACK_MATERIALS`, so a build without the optional texture
-  payload retains its original track textures.
-- CI is configured to apply the patch to the vendored engine, verify
-  idempotence and whitespace, and compile GL4ES plus the GLU shim for
-  `arm64-v8a`.
+GitHub Actions run
+[50630554464](https://github.com/worstpossibleuserlol/Speed-Dreams-Android/actions/runs/50630554464)
+successfully compiled the full Android ARM64 Speed Dreams engine, staged 27
+native libraries, validated the 200-map material manifest, assembled the
+debug APK, inspected its contents and passed APK ZIP plus 16 KB ELF alignment
+checks.
 
-## CI evidence
+Artifact:
+[ speed-dreams-android-shell-arm64 ](https://github.com/worstpossibleuserlol/Speed-Dreams-Android/actions/runs/50630554464/artifacts/17368093491)
 
-- Successful run: [Verify Android mainline foundation](https://github.com/worstpossibleuserlol/Speed-Dreams-Android/actions/runs/50593455517)
-- The run compiled `libGL.so` and `libspeed_dreams_glu_compat.a` for Android `arm64-v8a`.
-- This result covers GL4ES and the GLU shim only; it is not a full engine build.
+## New photorealism expansion awaiting CI
 
-## Not completed
+- Per-wheel water film accumulates during rain and drains according to tyre
+  speed, tread depth and tread-drain settings.
+- Wet compound grip is blended using the accumulated film with the same load
+  and tyre-condition factors as dry grip.
+- A bounded high-speed aquaplaning penalty increases with water film and tread
+  wear.
+- First-person cockpit rain draws windshield droplets and an automatic wiper.
+- The Android first-run installer has a polished branded layout.
+- A standalone C++ weather model test covers accumulation, drying, bounds and
+  aquaplaning relationships.
+- A secure official-content installer now extracts the verified 73 car and
+  74 track archives into the runtime cars/tracks roots and records license
+  provenance. The Android workflow downloads and stages those packs.
+
+The new changes are not build-verified until the latest PR workflow completes.
+The earlier APK artifact predates these additions and does not contain the
+new weather behavior or the newly integrated official content packages.
+
+## Remaining validation
 
 | Area | Status |
 |---|---|
-| GL4ES + GLU Android ARM64 compile | **Passed** (NDK 27.2.12479018, `arm64-v8a`, API 26) |
-| Android patcher on vendored engine | **Passed**: syntax, patch application, GL4ES initializer, texture gate, idempotence and `git diff --check` |
-| Full Speed Dreams engine compile | Not yet attempted; Android dependency closure is incomplete |
-| Base game data | Separate pinned dependency; not integrated into app assets |
-| SDL Android Activity / app manifest | Not yet present |
-| Gradle APK packaging | Not yet present |
-| Device launch / touch controls / runtime profiling | Not yet tested |
+| Android ARM64 dependency and engine compile | Passed in earlier build; rerunning for new changes |
+| Dynamic wet-surface unit tests | Pending new CI |
+| Official car/track archive extraction and license manifest | Pending new CI |
+| APK build with expanded official content | Pending new CI |
+| Physical-device install and first launch | Not yet tested |
+| In-game wet session and windshield/wiper visual check | Not yet tested |
+| Mali frame-time, memory and thermal profiling | Not yet tested |
+| PBR normal/roughness/AO/metalness renderer integration | Not implemented |
+| Real-time environment reflections and advanced shadow integration | Not implemented |
+| Deformable body panels and persistent crash damage | Not implemented |
 
-## Full-engine dependency work still required
+## Material and resolution scope
 
-The current upstream engine CMake has mandatory references to PLIB, SDL2,
-SDL2_mixer, PNG/JPEG, CURL and FreeSOLID, with additional audio/network/image
-dependencies depending on selected options. The Android availability,
-configuration and link behavior of these libraries must be verified as a
-coherent ARM64 dependency set before the full engine is added to the Android
-superbuild. A GL4ES-only check is not evidence that the engine compiles.
+The current APK milestone includes 200 selected CC0 2K diffuse materials and
+available companion maps. The runtime SSG selector currently chooses diffuse
+maps; companion PBR channels are not yet fully consumed by the renderer.
 
-The source tree's upstream submodule pins include:
+12K+ source textures are reserved for selected hero assets and close-up
+surfaces. They require a streaming/mipmap/memory strategy and must not all be
+resident at once. Upscaled lower-resolution files are not to be described as
+native 12K assets.
 
-- FreeSOLID: `2c0071923be6afb487ed4e3b84da501f0a2e7e2d`
-- Speed Dreams data: `dd1cce133c0fd94f8535803fe5fd60ed338fe401`
+## Hardware targets
 
-They remain separate from the vendored engine snapshot.
+- Minimum target: MediaTek Dimensity 6400.
+- Recommended target: MediaTek Dimensity 7050.
+
+These are design targets, not measured compatibility claims. The earlier APK
+was build-verified but has not been installed or profiled on a physical device.
