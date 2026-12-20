@@ -14,7 +14,7 @@ public final class SpeedDreamsActivity extends SDLActivity {
     protected String[] getArguments() {
         File root = getFilesDir();
         File data = new File(root, "speed-dreams-data");
-        File libraries = new File(root, "speed-dreams-libs");
+        File libraries = new File(getApplicationInfo().nativeLibraryDir);
         File settings = new File(root, "settings");
         return new String[] {
             "--datadir", data.getAbsolutePath(),
