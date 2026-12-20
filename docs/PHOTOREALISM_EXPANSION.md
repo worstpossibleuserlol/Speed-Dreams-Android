@@ -253,3 +253,9 @@ their code, assets, tests and in-game evidence pass the acceptance rules above.
   unchanged when the track is dry.
 - The threshold helper treats non-finite water values as dry and is unit
   tested.
+
+
+### Weather-driven automatic lighting
+- Low-beam and rear running lights now activate for live rain levels 1–3 or
+  standing-water levels 1–3. The race-setup random sentinel is ignored.
+- High beams remain driver-controlled; dry conditions do not force lights on.

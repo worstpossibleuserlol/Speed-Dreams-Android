@@ -175,3 +175,10 @@ rear running lights are drawn automatically. High beams remain driver
 controlled, and a dry track does not force lighting on. The threshold is
 centralized in a tested helper and reads the same track state used by wet
 surface and tyre-spray systems.
+
+
+### Automatic lights from actual track weather
+Low beams and rear running lights now respond to the track's discrete weather
+fields: active rain strengths 1–3 or standing-water levels 1–3 turn them on.
+The random-weather setup sentinel is ignored after race initialization, and
+high beams remain manually controlled.
