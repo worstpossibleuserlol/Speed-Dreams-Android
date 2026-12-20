@@ -50,12 +50,17 @@ def replace_texture_function(path: Path, text: str, new: str) -> str:
 
 
 def load_texture_manifest(path: Path) -> dict[str, list[str]]:
-    """Load and validate the shared 100-material manifest."""
+    """Load and validate the 200-material CC0 manifest."""
     groups: dict[str, list[str]] = {
         "asphalt": [],
         "metal": [],
         "tiles": [],
         "terrain": [],
+        "stone": [],
+        "concrete": [],
+        "plastic": [],
+        "fabric": [],
+        "wood": [],
     }
     seen: set[str] = set()
     for line_number, raw_line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -77,10 +82,22 @@ def load_texture_manifest(path: Path) -> dict[str, list[str]]:
         seen.add(relative_path)
         groups[category].append(relative_path)
 
-    expected = {"asphalt": 23, "metal": 18, "tiles": 30, "terrain": 29}
+    expected = {
+        "asphalt": 22,
+        "metal": 18,
+        "tiles": 30,
+        "terrain": 30,
+        "stone": 20,
+        "concrete": 20,
+        "plastic": 20,
+        "fabric": 20,
+        "wood": 20,
+    }
     actual = {category: len(paths) for category, paths in groups.items()}
     if actual != expected:
         raise RuntimeError(f"Texture manifest count mismatch: {actual}; expected {expected}")
+    if sum(actual.values()) != 200:
+        raise RuntimeError(f"Texture manifest must contain exactly 200 materials, found {sum(actual.values())}")
     return groups
 
 
@@ -91,6 +108,11 @@ def render_map_texture_function(groups: dict[str, list[str]]) -> str:
         ("metal", "metalTextures"),
         ("tiles", "tileTextures"),
         ("terrain", "terrainTextures"),
+        ("stone", "stoneTextures"),
+        ("concrete", "concreteTextures"),
+        ("plastic", "plasticTextures"),
+        ("fabric", "fabricTextures"),
+        ("wood", "woodTextures"),
     )
     lines = [
         "const char* grssgLoaderOptions::mapTexture(const char* pszSrcFileName) const",
@@ -166,8 +188,20 @@ def render_map_texture_function(groups: dict[str, list[str]]) -> str:
         "        selectedTextures = metalTextures;",
         "        selectedTextureCount = sizeof(metalTextures) / sizeof(metalTextures[0]);",
         "    }",
+        "    else if (source.find(\"stone\") != std::string::npos",
+        "        || source.find(\"cobble\") != std::string::npos",
+        "        || source.find(\"slate\") != std::string::npos",
+        "        || source.find(\"masonry\") != std::string::npos)",
+        "    {",
+        "        selectedTextures = stoneTextures;",
+        "        selectedTextureCount = sizeof(stoneTextures) / sizeof(stoneTextures[0]);",
+        "    }",
+        "    else if (source.find(\"concrete\") != std::string::npos)",
+        "    {",
+        "        selectedTextures = concreteTextures;",
+        "        selectedTextureCount = sizeof(concreteTextures) / sizeof(concreteTextures[0]);",
+        "    }",
         "    else if (source.find(\"tile\") != std::string::npos",
-        "        || source.find(\"concrete\") != std::string::npos",
         "        || source.find(\"pavement\") != std::string::npos",
         "        || source.find(\"sidewalk\") != std::string::npos",
         "        || source.find(\"curb\") != std::string::npos",
@@ -175,6 +209,25 @@ def render_map_texture_function(groups: dict[str, list[str]]) -> str:
         "    {",
         "        selectedTextures = tileTextures;",
         "        selectedTextureCount = sizeof(tileTextures) / sizeof(tileTextures[0]);",
+        "    }",
+        "    else if (source.find(\"plastic\") != std::string::npos",
+        "        || source.find(\"vinyl\") != std::string::npos)",
+        "    {",
+        "        selectedTextures = plasticTextures;",
+        "        selectedTextureCount = sizeof(plasticTextures) / sizeof(plasticTextures[0]);",
+        "    }",
+        "    else if (source.find(\"fabric\") != std::string::npos",
+        "        || source.find(\"cloth\") != std::string::npos",
+        "        || source.find(\"upholstery\") != std::string::npos)",
+        "    {",
+        "        selectedTextures = fabricTextures;",
+        "        selectedTextureCount = sizeof(fabricTextures) / sizeof(fabricTextures[0]);",
+        "    }",
+        "    else if (source.find(\"wood\") != std::string::npos",
+        "        || source.find(\"timber\") != std::string::npos)",
+        "    {",
+        "        selectedTextures = woodTextures;",
+        "        selectedTextureCount = sizeof(woodTextures) / sizeof(woodTextures[0]);",
         "    }",
         "    else if (source.find(\"mud\") != std::string::npos",
         "        || source.find(\"gravel\") != std::string::npos",
@@ -562,7 +615,7 @@ bool grssgLoaderOptions::textureMapping() const"""
 
     print("Applied Android GLES2 + GL4ES compatibility edits.")
     print("Engine revision:", revision)
-    print("Texture manifest: 100 deterministic 2K diffuse-material entries validated.")
+    print("Texture manifest: 200 deterministic 2K diffuse-material entries validated.")
     print("Changed files:", len(staged))
     return 0
 
