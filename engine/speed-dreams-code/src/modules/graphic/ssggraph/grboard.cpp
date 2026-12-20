@@ -444,6 +444,13 @@ cGrBoard::grDispGGraph()
         glVertex2f(X1 + 28.33f, Y1 + 30.0f);
         glVertex2f(X1 + 28.33f, Y1 + 30.0f+height);
         glVertex2f(X1 + 25.0f, Y1 + 30.0f+height);
+        // Per-wheel contact-patch water film (cyan bar).
+        s = (tdble)MAX(0.0f, MIN(1.0f, car_->priv.wheel[0].surfaceWater));
+        glColor4f(0.10f, 0.68f, 0.96f, 0.9f);
+        glVertex2f(X1 + 21.67f, Y1 + 30.0f);
+        glVertex2f(X1 + 25.0f, Y1 + 30.0f);
+        glVertex2f(X1 + 25.0f, Y1 + 30.0f + 20.0f * s);
+        glVertex2f(X1 + 21.67f, Y1 + 30.0f + 20.0f * s);
 
         // FL wheel
         s = car_->_wheelSlipNorm(1)/car_->_wheelSlipOpt(1);
@@ -497,6 +504,13 @@ cGrBoard::grDispGGraph()
         glVertex2f(X1 - 28.33f, Y1 + 30.0f);
         glVertex2f(X1 - 28.33f, Y1 + 30.0f+height);
         glVertex2f(X1 - 25.0f, Y1 + 30.0f+height);
+        // Per-wheel contact-patch water film (cyan bar).
+        s = (tdble)MAX(0.0f, MIN(1.0f, car_->priv.wheel[1].surfaceWater));
+        glColor4f(0.10f, 0.68f, 0.96f, 0.9f);
+        glVertex2f(X1 - 21.67f, Y1 + 30.0f);
+        glVertex2f(X1 - 25.0f, Y1 + 30.0f);
+        glVertex2f(X1 - 25.0f, Y1 + 30.0f + 20.0f * s);
+        glVertex2f(X1 - 21.67f, Y1 + 30.0f + 20.0f * s);
 
         // RR wheel
         s = car_->_wheelSlipNorm(2)/car_->_wheelSlipOpt(2);
@@ -550,6 +564,13 @@ cGrBoard::grDispGGraph()
         glVertex2f(X1 + 28.33f, Y1 - 50.0f);
         glVertex2f(X1 + 28.33f, Y1 - 50.0f+height);
         glVertex2f(X1 + 25.0f, Y1 - 50.0f+height);
+        // Per-wheel contact-patch water film (cyan bar).
+        s = (tdble)MAX(0.0f, MIN(1.0f, car_->priv.wheel[2].surfaceWater));
+        glColor4f(0.10f, 0.68f, 0.96f, 0.9f);
+        glVertex2f(X1 + 21.67f, Y1 - 50.0f);
+        glVertex2f(X1 + 25.0f, Y1 - 50.0f);
+        glVertex2f(X1 + 25.0f, Y1 - 50.0f + 20.0f * s);
+        glVertex2f(X1 + 21.67f, Y1 - 50.0f + 20.0f * s);
 
         // RL wheel
         s = car_->_wheelSlipNorm(3)/car_->_wheelSlipOpt(3);
@@ -603,6 +624,13 @@ cGrBoard::grDispGGraph()
         glVertex2f(X1 - 28.33f, Y1 - 50.0f);
         glVertex2f(X1 - 28.33f, Y1 - 50.0f+height);
         glVertex2f(X1 - 25.0f, Y1 - 50.0f+height);
+        // Per-wheel contact-patch water film (cyan bar).
+        s = (tdble)MAX(0.0f, MIN(1.0f, car_->priv.wheel[3].surfaceWater));
+        glColor4f(0.10f, 0.68f, 0.96f, 0.9f);
+        glVertex2f(X1 - 21.67f, Y1 - 50.0f);
+        glVertex2f(X1 - 25.0f, Y1 - 50.0f);
+        glVertex2f(X1 - 25.0f, Y1 - 50.0f + 20.0f * s);
+        glVertex2f(X1 - 21.67f, Y1 - 50.0f + 20.0f * s);
     }
 
     glEnd();

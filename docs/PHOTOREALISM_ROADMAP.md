@@ -107,3 +107,10 @@ animated blade uses its actual screen-space segment to clear only beads it
 passes over. Rain replenishes the droplets, and after precipitation stops the
 wiper continues while remaining water is gradually cleared or dries. This is
 still a fixed-function screen-space effect, not real glass refraction.
+
+
+### Wet-tyre telemetry
+The existing advanced tyre telemetry overlay now includes one cyan water-film
+bar per wheel. It reads each live contact-patch water value, allowing the
+driver to see left/right and front/rear differences rather than relying only
+on the global weather display.

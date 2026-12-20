@@ -174,3 +174,10 @@ These are planned work items, not a claim that 1,000 additional runtime
 features have already shipped. The repository validator checks numbering,
 uniqueness and completeness; individual items only become implemented when
 their code, assets, tests and in-game evidence pass the acceptance rules above.
+
+
+### Wet-tyre telemetry
+- The advanced four-wheel telemetry panel now includes a cyan contact-patch
+  water-film bar for each wheel, beside its existing slip, tread and tyre
+  temperature indicators. The bars read the live simulation water-film values
+  and clamp them to the panel range.
