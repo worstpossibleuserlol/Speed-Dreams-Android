@@ -13,7 +13,6 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
-import android.hardware.input.InputManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -86,6 +85,11 @@ public final class ConsoleHomeActivity extends Activity {
     protected void onResume() {
         super.onResume();
         updateControllerStatus();
+        if (launchingGame && playButton != null) {
+            launchingGame = false;
+            playButton.setEnabled(true);
+            playButton.setText("START DRIVING");
+        }
         handler.removeCallbacks(controllerRefresh);
         handler.postDelayed(controllerRefresh, 2500L);
     }
@@ -380,12 +384,18 @@ public final class ConsoleHomeActivity extends Activity {
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         Button options = smallButton("OPTIONS");
-        options.setOnClickListener(view -> showOptions());
+        options.setOnClickListener(view -> {
+            performUiHaptic(view);
+            showOptions();
+        });
         actions.addView(options, new LinearLayout.LayoutParams(0,
             LinearLayout.LayoutParams.MATCH_PARENT, 1.0f));
 
         Button controls = smallButton("CONTROLS");
-        controls.setOnClickListener(view -> showControls());
+        controls.setOnClickListener(view -> {
+            performUiHaptic(view);
+            showControls();
+        });
         LinearLayout.LayoutParams controlsParams = new LinearLayout.LayoutParams(0,
             LinearLayout.LayoutParams.MATCH_PARENT, 1.0f);
         controlsParams.leftMargin = dp(8);
@@ -468,8 +478,13 @@ public final class ConsoleHomeActivity extends Activity {
         button.setFocusableInTouchMode(true);
         button.setSoundEffectsEnabled(false);
         button.setOnFocusChangeListener((view, hasFocus) -> {
-            view.animate().scaleX(hasFocus ? 1.025f : 1.0f)
-                .scaleY(hasFocus ? 1.025f : 1.0f).setDuration(110L).start();
+            if (preferences.getBoolean(PREF_MOTION, true)) {
+                view.animate().scaleX(hasFocus ? 1.025f : 1.0f)
+                    .scaleY(hasFocus ? 1.025f : 1.0f).setDuration(110L).start();
+            } else {
+                view.setScaleX(1.0f);
+                view.setScaleY(1.0f);
+            }
             if (hasFocus && preferences.getBoolean(PREF_HAPTICS, true))
                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
         });
@@ -481,11 +496,12 @@ public final class ConsoleHomeActivity extends Activity {
         button.setTextSize(9);
         button.setLetterSpacing(0.08f);
         button.setBackground(rounded(0xff172333, 0xff35485d, dp(1), dp(8)));
-        button.setOnClickListener(view -> {
-            if (preferences.getBoolean(PREF_HAPTICS, true))
-                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-        });
         return button;
+    }
+
+    private void performUiHaptic(View view) {
+        if (preferences.getBoolean(PREF_HAPTICS, true))
+            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
     }
 
     private TextView text(String value, float size, int color, boolean bold) {
@@ -576,7 +592,7 @@ public final class ConsoleHomeActivity extends Activity {
             .setMessage(
                 "CONTROLLER\nD-pad  •  Move between buttons\nA / South  •  Select\nB / East  •  Back\n\n" +
                 "KEYBOARD\nArrow keys  •  Move focus\nEnter / Space  •  Select\nEscape  •  Back\n\n" +
-                "Touch controls are available on screen."
+                "Touch  •  Tap an action button\n\nThese shortcuts control this home screen. In-game controls are handled by the simulator."
             )
             .setPositiveButton("GOT IT", null)
             .show();
@@ -612,7 +628,7 @@ public final class ConsoleHomeActivity extends Activity {
                 return focused.performClick();
         }
         if (keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_ESCAPE) {
-            showControls();
+            onBackPressed();
             return true;
         }
         return super.onKeyDown(keyCode, event);
@@ -635,7 +651,6 @@ public final class ConsoleHomeActivity extends Activity {
 
         HeroArtworkView() {
             super(ConsoleHomeActivity.this);
-            setLayerType(View.LAYER_TYPE_SOFTWARE, null);
         }
 
         void startAnimation() {
