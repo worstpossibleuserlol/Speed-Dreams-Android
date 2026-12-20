@@ -1,0 +1,500 @@
+#!/usr/bin/env python3
+"""Apply the Android/GL4ES portability edits to the one pinned engine revision."""
+
+from __future__ import annotations
+
+import argparse
+import re
+import subprocess
+from pathlib import Path
+
+
+EXPECTED_REVISION = "9a702d031fb09f946865fdcf077e9c2c4886647e"
+
+
+def replace_exact(path: Path, text: str, old: str, new: str, expected: int = 1) -> str:
+    # Check the full replacement first: some replacements intentionally retain
+    # the original block inside the new block (for example the desktop #else
+    # branch). Checking old first would apply the edit again on every run.
+    if text.count(new) >= expected:
+        return text
+    if old not in text:
+        raise RuntimeError(f"Expected source block not found in {path}")
+    count = text.count(old)
+    if count != expected:
+        raise RuntimeError(
+            f"Expected {expected} matching block(s) in {path}, found {count}; refusing partial patch"
+        )
+    return text.replace(old, new)
+
+
+def replace_texture_function(path: Path, text: str, new: str) -> str:
+    """Upgrade either the untouched loader or the earlier Android texture patch."""
+    signature = "const char* grssgLoaderOptions::mapTexture(const char* pszSrcFileName) const"
+    if text.count(new) >= 1:
+        return text
+    if text.count(signature) != 1:
+        raise RuntimeError(f"Expected one mapTexture function in {path}")
+    start = text.index(signature)
+    end = text.find("\n}", start)
+    if end < 0:
+        raise RuntimeError(f"Could not find the end of mapTexture in {path}")
+    current = text[start:end + 2]
+    baseline_marker = "return iterTex != _mapTextures.end() ? iterTex->second.c_str() : pszSrcFileName;"
+    earlier_android_marker = "_autoMappedTexture = target;"
+    if baseline_marker not in current and earlier_android_marker not in current:
+        raise RuntimeError(
+            f"Unexpected mapTexture implementation in {path}; refusing an unverified replacement"
+        )
+    return text[:start] + new + text[end + 2:]
+
+
+def load_texture_manifest(path: Path) -> dict[str, list[str]]:
+    """Load and validate the shared 100-material manifest."""
+    groups: dict[str, list[str]] = {
+        "asphalt": [],
+        "metal": [],
+        "tiles": [],
+        "terrain": [],
+    }
+    seen: set[str] = set()
+    for line_number, raw_line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        fields = [field.strip() for field in line.split("|")]
+        if len(fields) != 4:
+            raise RuntimeError(f"{path}:{line_number}: expected four pipe-separated fields")
+        category, vendor, material, map_path = fields
+        if category not in groups:
+            raise RuntimeError(f"{path}:{line_number}: unknown material category {category!r}")
+        parts = [vendor, material, *Path(map_path).parts]
+        if any(part in ("", ".", "..") for part in parts) or Path(map_path).is_absolute():
+            raise RuntimeError(f"{path}:{line_number}: unsafe material path")
+        relative_path = f"sd-enhanced/{vendor}/{material}/{map_path}"
+        if relative_path in seen:
+            raise RuntimeError(f"{path}:{line_number}: duplicate material path {relative_path}")
+        seen.add(relative_path)
+        groups[category].append(relative_path)
+
+    expected = {"asphalt": 23, "metal": 18, "tiles": 30, "terrain": 29}
+    actual = {category: len(paths) for category, paths in groups.items()}
+    if actual != expected:
+        raise RuntimeError(f"Texture manifest count mismatch: {actual}; expected {expected}")
+    return groups
+
+
+def render_map_texture_function(groups: dict[str, list[str]]) -> str:
+    """Render a deterministic filename-to-material selector for the SSG loader."""
+    arrays = (
+        ("asphalt", "asphaltTextures"),
+        ("metal", "metalTextures"),
+        ("tiles", "tileTextures"),
+        ("terrain", "terrainTextures"),
+    )
+    lines = [
+        "const char* grssgLoaderOptions::mapTexture(const char* pszSrcFileName) const",
+        "{",
+        "    if (!pszSrcFileName)",
+        "        return pszSrcFileName;",
+        "",
+        "    const std::map<std::string, std::string>::const_iterator iterTex =",
+        "        _mapTextures.find(pszSrcFileName);",
+        "    if (iterTex != _mapTextures.end())",
+        "        return iterTex->second.c_str();",
+        "    if (isacar || isawheel || isawindow)",
+        "        return pszSrcFileName;",
+        "    if (!_bEnhancedTrackMaterials)",
+        "        return pszSrcFileName;",
+        "",
+        "    std::string source(pszSrcFileName);",
+        "    for (std::string::size_type i = 0; i < source.size(); ++i)",
+        "        source[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(source[i])));",
+        "",
+        "    // Preserve artwork and vehicle-specific maps; only replace environment surfaces.",
+        "    if (source.find(\"mark\") != std::string::npos",
+        "        || source.find(\"line\") != std::string::npos",
+        "        || source.find(\"arrow\") != std::string::npos",
+        "        || source.find(\"logo\") != std::string::npos",
+        "        || source.find(\"sign\") != std::string::npos",
+        "        || source.find(\"number\") != std::string::npos",
+        "        || source.find(\"decal\") != std::string::npos",
+        "        || source.find(\"pit\") != std::string::npos",
+        "        || source.find(\"skid\") != std::string::npos",
+        "        || source.find(\"shadow\") != std::string::npos",
+        "        || source.find(\"banner\") != std::string::npos",
+        "        || source.find(\"billboard\") != std::string::npos",
+        "        || source.find(\"flag\") != std::string::npos",
+        "        || source.find(\"light\") != std::string::npos",
+        "        || source.find(\"tree\") != std::string::npos",
+        "        || source.find(\"foliage\") != std::string::npos",
+        "        || source.find(\"driver\") != std::string::npos",
+        "        || source.find(\"vehicle\") != std::string::npos",
+        "        || source.find(\"wheel\") != std::string::npos",
+        "        || source.find(\"tire\") != std::string::npos",
+        "        || source.find(\"tyre\") != std::string::npos",
+        "        || source.find(\"glass\") != std::string::npos",
+        "        || source.find(\"window\") != std::string::npos",
+        "        || source.find(\"body\") != std::string::npos",
+        "        || source.find(\"sponsor\") != std::string::npos",
+        "        || source.find(\"plate\") != std::string::npos)",
+        "        return pszSrcFileName;",
+        "",
+    ]
+    for category, array_name in arrays:
+        lines.append(f"    static const char* {array_name}[] = {{")
+        for entry in groups[category]:
+            lines.append(f'        "{entry}",')
+        lines.extend(["    };", ""])
+    lines.extend([
+        "    const char** selectedTextures = 0;",
+        "    unsigned int selectedTextureCount = 0;",
+        "    if (source.find(\"asphalt\") != std::string::npos",
+        "        || source.find(\"tarmac\") != std::string::npos",
+        "        || source.find(\"road\") != std::string::npos)",
+        "    {",
+        "        selectedTextures = asphaltTextures;",
+        "        selectedTextureCount = sizeof(asphaltTextures) / sizeof(asphaltTextures[0]);",
+        "    }",
+        "    else if (source.find(\"metal\") != std::string::npos",
+        "        || source.find(\"steel\") != std::string::npos",
+        "        || source.find(\"barrier\") != std::string::npos",
+        "        || source.find(\"guardrail\") != std::string::npos",
+        "        || source.find(\"fence\") != std::string::npos",
+        "        || source.find(\"railing\") != std::string::npos)",
+        "    {",
+        "        selectedTextures = metalTextures;",
+        "        selectedTextureCount = sizeof(metalTextures) / sizeof(metalTextures[0]);",
+        "    }",
+        "    else if (source.find(\"tile\") != std::string::npos",
+        "        || source.find(\"concrete\") != std::string::npos",
+        "        || source.find(\"pavement\") != std::string::npos",
+        "        || source.find(\"sidewalk\") != std::string::npos",
+        "        || source.find(\"curb\") != std::string::npos",
+        "        || source.find(\"kerb\") != std::string::npos)",
+        "    {",
+        "        selectedTextures = tileTextures;",
+        "        selectedTextureCount = sizeof(tileTextures) / sizeof(tileTextures[0]);",
+        "    }",
+        "    else if (source.find(\"mud\") != std::string::npos",
+        "        || source.find(\"gravel\") != std::string::npos",
+        "        || source.find(\"rock\") != std::string::npos",
+        "        || source.find(\"terrain\") != std::string::npos",
+        "        || source.find(\"dirt\") != std::string::npos",
+        "        || source.find(\"sand\") != std::string::npos",
+        "        || source.find(\"soil\") != std::string::npos",
+        "        || source.find(\"pebble\") != std::string::npos",
+        "        || source.find(\"ground\") != std::string::npos",
+        "        || source.find(\"grass\") != std::string::npos",
+        "        || source.find(\"lawn\") != std::string::npos",
+        "        || source.find(\"verge\") != std::string::npos",
+        "        || source.find(\"field\") != std::string::npos",
+        "        || source.find(\"earth\") != std::string::npos)",
+        "    {",
+        "        selectedTextures = terrainTextures;",
+        "        selectedTextureCount = sizeof(terrainTextures) / sizeof(terrainTextures[0]);",
+        "    }",
+        "",
+        "    if (!selectedTextures || selectedTextureCount == 0)",
+        "        return pszSrcFileName;",
+        "",
+        "    // FNV-1a provides repeatable variation without changing source data or physics.",
+        "    unsigned int textureHash = 2166136261U;",
+        "    for (std::string::size_type i = 0; i < source.size(); ++i)",
+        "    {",
+        "        textureHash ^= static_cast<unsigned char>(source[i]);",
+        "        textureHash *= 16777619U;",
+        "    }",
+        "    return selectedTextures[textureHash % selectedTextureCount];",
+        "}",
+    ])
+    return "\n".join(lines)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("engine_dir", type=Path)
+    args = parser.parse_args()
+    engine = args.engine_dir.resolve()
+
+    required_engine_files = (
+        "CMakeLists.txt",
+        "cmake/checks.cmake",
+        "cmake/options.cmake",
+        "src/libs/tgfclient/CMakeLists.txt",
+        "src/libs/tgfclient/guiscreen.cpp",
+        "src/modules/graphic/ssggraph/grloadac.h",
+        "src/modules/graphic/ssggraph/grloadac.cpp",
+        "src/modules/graphic/ssggraph/grmain.cpp",
+    )
+    missing = [name for name in required_engine_files if not (engine / name).is_file()]
+    if missing:
+        raise SystemExit(f"Engine source is incomplete: {missing}")
+
+    engine_git = engine / ".git"
+    if engine_git.exists():
+        revision = subprocess.check_output(
+            ["git", "-C", str(engine), "rev-parse", "HEAD"], text=True
+        ).strip()
+    else:
+        # main vendors the upstream archive as ordinary files, so there is no
+        # nested .git directory. Validate the exact source pin via provenance.
+        project_root = Path(__file__).resolve().parents[1]
+        provenance = project_root / "docs" / "ENGINE_SOURCE.md"
+        if not provenance.is_file():
+            raise SystemExit(f"Cannot verify vendored engine source: missing {provenance}")
+        match = re.search(
+            r"(?m)^- Pinned commit: `([0-9a-f]{40})`$",
+            provenance.read_text(encoding="utf-8"),
+        )
+        if not match:
+            raise SystemExit(f"Cannot read the pinned engine commit from {provenance}")
+        revision = match.group(1)
+
+    if revision != EXPECTED_REVISION:
+        raise SystemExit(
+            f"Wrong engine source revision: {revision}\nExpected: {EXPECTED_REVISION}. "
+            "No files were changed."
+        )
+
+    material_groups = load_texture_manifest(
+        Path(__file__).resolve().with_name("texture-materials.txt")
+    )
+
+    staged: dict[Path, str] = {}
+
+    # Skip X11 discovery on Android, but retain the Unix libdl check.
+    path = engine / "cmake/checks.cmake"
+    text = path.read_text(encoding="utf-8")
+    text = replace_exact(
+        path,
+        text,
+        "\t\t# X11.\n\t\tCHECK_X11_LIBRARIES()\n",
+        "\t\t# Android uses SDL's native surface; it has no X11 dependency.\n"
+        "\t\tIF(NOT ANDROID)\n"
+        "\t\t\tCHECK_X11_LIBRARIES()\n"
+        "\t\tENDIF()\n",
+    )
+    staged[path] = text
+
+    # Do not enable XRandR or desktop GL extension prototypes for Android.
+    path = engine / "cmake/options.cmake"
+    text = path.read_text(encoding="utf-8")
+    text = replace_exact(
+        path,
+        text,
+        '    IF(UNIX)\n      SET(OPTION_XRANDR true CACHE BOOL "XrandR")\n'
+        '      SET(OPTION_GLEXTPROTOTYPES true CACHE BOOL "Enable prototypes in glext.h")\n',
+        '    IF(UNIX AND NOT ANDROID)\n      SET(OPTION_XRANDR true CACHE BOOL "XrandR")\n'
+        '      SET(OPTION_GLEXTPROTOTYPES true CACHE BOOL "Enable prototypes in glext.h")\n',
+    )
+    text = replace_exact(
+        path,
+        text,
+        "    ENDIF(UNIX)\n",
+        "    ENDIF(UNIX AND NOT ANDROID)\n",
+        expected=1,
+    )
+    staged[path] = text
+
+    # Use the GL4ES finder and avoid X11 linkage in tgfclient.
+    path = engine / "src/libs/tgfclient/CMakeLists.txt"
+    text = path.read_text(encoding="utf-8")
+    text = replace_exact(
+        path,
+        text,
+        "IF(UNIX AND NOT HAIKU)\n    ADD_X11_LIBRARY(tgfclient)\n"
+        "    IF(OPTION_XRANDR)\n        ADD_XRANDR_LIBRARY(tgfclient)\n"
+        "    ENDIF(OPTION_XRANDR)\nENDIF(UNIX AND NOT HAIKU)",
+        "IF(UNIX AND NOT HAIKU AND NOT ANDROID)\n    ADD_X11_LIBRARY(tgfclient)\n"
+        "    IF(OPTION_XRANDR)\n        ADD_XRANDR_LIBRARY(tgfclient)\n"
+        "    ENDIF(OPTION_XRANDR)\nENDIF(UNIX AND NOT HAIKU AND NOT ANDROID)",
+    )
+    text = replace_exact(
+        path,
+        text,
+        "IF(OPENGL_FOUND)\n    TARGET_LINK_LIBRARIES(tgfclient ${OPENGL_LIBRARY})\nENDIF(OPENGL_FOUND)",
+        "IF(OPENGL_FOUND)\n    TARGET_LINK_LIBRARIES(tgfclient ${OPENGL_LIBRARY})\nENDIF(OPENGL_FOUND)\n\n"
+        "IF(ANDROID)\n    target_link_libraries(tgfclient PRIVATE speed_dreams_glu_compat)\nENDIF()",
+    )
+    staged[path] = text
+
+    # Add GL4ES setup and request a GLES 2.0 context from SDL.
+    path = engine / "src/libs/tgfclient/guiscreen.cpp"
+    text = path.read_text(encoding="utf-8")
+    text = replace_exact(
+        path,
+        text,
+        '#include "glfeatures.h"\n',
+        '#include "glfeatures.h"\n\n'
+        '#if defined(__ANDROID__)\n'
+        '#include <gl4esinit.h>\n'
+        'static bool GfScrGL4ESInitialized = false;\n'
+        'static void* GfScrGL4ESGetProcAddress(const char* name)\n'
+        '{\n    return SDL_GL_GetProcAddress(name);\n}\n'
+        'static void GfScrGL4ESGetMainFBSize(int* width, int* height)\n'
+        '{\n'
+        '    int w = 0, h = 0;\n'
+        '    SDL_Window* window = GfScrGetMainWindow();\n'
+        '    if (window) SDL_GL_GetDrawableSize(window, &w, &h);\n'
+        '    if (width) *width = w;\n'
+        '    if (height) *height = h;\n'
+        '}\n'
+        'static void GfScrInitGL4ES()\n'
+        '{\n'
+        '    if (GfScrGL4ESInitialized) return;\n'
+        '    set_getprocaddress(GfScrGL4ESGetProcAddress);\n'
+        '    set_getmainfbsize(GfScrGL4ESGetMainFBSize);\n'
+        '    initialize_gl4es();\n'
+        '    GfScrGL4ESInitialized = true;\n'
+        '}\n'
+        '#endif\n',
+    )
+
+    desktop_context = (
+        "#else\n"
+        "    // Version d'OpenGL\n"
+        "    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);\n"
+        "    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);\n"
+        "    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_COMPATIBILITY);\n"
+    )
+    android_context = (
+        "#elif defined(__ANDROID__)\n"
+        "    // GL4ES exposes the legacy GL API over an SDL-created GLES 2.0 context.\n"
+        "    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);\n"
+        "    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);\n"
+        "    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);\n"
+        "#else\n"
+        "    // Version d'OpenGL\n"
+        "    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);\n"
+        "    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);\n"
+        "    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_COMPATIBILITY);\n"
+    )
+    text = replace_exact(path, text, desktop_context, android_context, expected=2)
+
+    text = replace_exact(
+        path,
+        text,
+        "    if (!(GLContext = SDL_GL_CreateContext(GfuiWindow)))\n"
+        "    {\n"
+        '        GfLogError("SDL_GL_CreateContext failed: %s\\n", SDL_GetError());\n'
+        "        return nullptr;\n"
+        "    }\n",
+        "    if (!(GLContext = SDL_GL_CreateContext(GfuiWindow)))\n"
+        "    {\n"
+        '        GfLogError("SDL_GL_CreateContext failed: %s\\n", SDL_GetError());\n'
+        "        return nullptr;\n"
+        "    }\n"
+        "#if defined(__ANDROID__)\n"
+        "    GfScrInitGL4ES();\n"
+        "#endif\n",
+    )
+    text = replace_exact(
+        path,
+        text,
+        "bool gfScrAAOpenGLSetup()\n{\n    bool bSupported = false;",
+        "bool gfScrAAOpenGLSetup()\n{\n"
+        "#if defined(__ANDROID__)\n"
+        "    // The Android EGL config chooses sample buffers; skip the desktop probe window.\n"
+        "    return false;\n"
+        "#else\n"
+        "    bool bSupported = false;",
+    )
+    text = replace_exact(
+        path,
+        text,
+        "    return bSupported;\n}\n\nvoid gfScrBaseOpenGLSetup()",
+        "    return bSupported;\n#endif\n}\n\nvoid gfScrBaseOpenGLSetup()",
+    )
+    text = replace_exact(
+        path,
+        text,
+        "    else\n    {\n        SDL_GL_MakeCurrent(GfuiWindow,GLContext);\n    }\n    return true;\n}",
+        "    else\n    {\n        SDL_GL_MakeCurrent(GfuiWindow,GLContext);\n#if defined(__ANDROID__)\n"
+        "        GfScrInitGL4ES();\n#endif\n"
+        "    }\n    return true;\n}",
+    )
+    staged[path] = text
+
+    # Integrate selected CC0 2K material colour maps into the live SSG track loader.
+    path = engine / "src/modules/graphic/ssggraph/grloadac.h"
+    text = path.read_text(encoding="utf-8")
+    old = "\tvoid addTextureMapping(const char* pszSrcFileName, const char* pszTgtFileName);\n"
+    new = old + "\tvoid enableEnhancedTrackMaterials(bool enabled = true);\n"
+    text = replace_exact(path, text, old, new)
+    old = "\tbool _bTextureMapping;\n"
+    new = (
+        old
+        + "\tbool _bEnhancedTrackMaterials;\n"
+        + "\tmutable std::string _autoMappedTexture;\n"
+    )
+    text = replace_exact(path, text, old, new)
+    staged[path] = text
+
+    path = engine / "src/modules/graphic/ssggraph/grloadac.cpp"
+    text = path.read_text(encoding="utf-8")
+    text = replace_exact(
+        path,
+        text,
+        ": ssgLoaderOptions(), _bTextureMipMap(bTextureMipMap), _bTextureMapping(false)",
+        ": ssgLoaderOptions(), _bTextureMipMap(bTextureMipMap), _bTextureMapping(false),\n"
+        "  _bEnhancedTrackMaterials(false), _autoMappedTexture()",
+    )
+    old = """void grssgLoaderOptions::addTextureMapping(const char* pszSrcFileName, const char* pszTgtFileName)
+{
+    _mapTextures[pszSrcFileName] = pszTgtFileName;
+    _bTextureMapping = true;
+}
+
+bool grssgLoaderOptions::textureMapping() const"""
+    new = """void grssgLoaderOptions::addTextureMapping(const char* pszSrcFileName, const char* pszTgtFileName)
+{
+    _mapTextures[pszSrcFileName] = pszTgtFileName;
+    _bTextureMapping = true;
+}
+
+void grssgLoaderOptions::enableEnhancedTrackMaterials(bool enabled)
+{
+    _bEnhancedTrackMaterials = enabled;
+    _bTextureMapping = enabled || !_mapTextures.empty();
+}
+
+bool grssgLoaderOptions::textureMapping() const"""
+    text = replace_exact(path, text, old, new)
+    old = """const char* grssgLoaderOptions::mapTexture(const char* pszSrcFileName) const
+{
+    const std::map<std::string, std::string>::const_iterator iterTex =
+        _mapTextures.find(pszSrcFileName);
+    return iterTex != _mapTextures.end() ? iterTex->second.c_str() : pszSrcFileName;
+}"""
+    new = render_map_texture_function(material_groups)
+    text = replace_texture_function(path, text, new)
+    staged[path] = text
+
+    path = engine / "src/modules/graphic/ssggraph/grmain.cpp"
+    text = path.read_text(encoding="utf-8")
+    text = replace_exact(
+        path,
+        text,
+        "    grssgSetCurrentOptions(&options);",
+        "#if defined(__ANDROID__) && defined(SD_ENHANCED_TRACK_MATERIALS)\n"
+        "    // Enable only when the optional 100-map payload is staged with the app.\n"
+        "    options.enableEnhancedTrackMaterials();\n"
+        "#endif\n\n"
+        "    grssgSetCurrentOptions(&options);",
+    )
+    staged[path] = text
+
+    # All replacements are validated before any source file is written.
+    for path, text in staged.items():
+        path.write_text(text, encoding="utf-8", newline="\n")
+
+    print("Applied Android GLES2 + GL4ES compatibility edits.")
+    print("Engine revision:", revision)
+    print("Texture manifest: 100 deterministic 2K diffuse-material entries validated.")
+    print("Changed files:", len(staged))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

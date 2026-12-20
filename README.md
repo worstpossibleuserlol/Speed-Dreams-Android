@@ -24,4 +24,4 @@ The Speed Dreams engine source is now vendored directly in `main` at `engine/spe
 
 Graphics catalogs and the original game-data dependency remain separate from the engine source. The upstream `speed-dreams-data` and `freesolid` submodule contents were not copied into the engine directory.
 
-**There is not yet a complete Android app, validated Android engine build, playable build or APK.** Importing the source does not by itself complete the Android port or renderer integration.
+**Android status:** the mainline integration branch now has a CI-verified GL4ES + GLU ARM64 graphics foundation and a patcher that works with the vendored engine source. The full Speed Dreams engine has not yet been built for Android; the dependency set, app entry point, packaging, playable runtime and APK are still outstanding. See [Android build status](docs/ANDROID_BUILD_STATUS.md).
