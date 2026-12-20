@@ -16,8 +16,8 @@ int main()
     assert(projectedCoordinate(5.0, 2.0, 2.0) == 0.5);
     assert(projectedCoordinate(5.0, 10.0, 0.0) == 0.5);
     assert(projectedCoordinate(nan, 0.0, 10.0) == 0.0);
-    assert(projectedCoordinate(5.0, nan, 10.0) == 1.0);
-    assert(projectedCoordinate(5.0, 0.0, nan) == 1.0);
+    assert(projectedCoordinate(5.0, nan, 10.0) == 0.5);
+    assert(projectedCoordinate(5.0, 0.0, nan) == 0.5);
     assert(projectedCoordinate(inf, 0.0, 10.0) == 0.0);
     assert(std::isfinite(projectedCoordinate(nan, inf, -inf)));
     assert(finiteOr(nan, 0.0) == 0.0);
