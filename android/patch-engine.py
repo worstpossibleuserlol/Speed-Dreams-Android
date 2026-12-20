@@ -357,7 +357,7 @@ def main() -> int:
         "        return nullptr;\n"
         "    }\n"
         "#if defined(__ANDROID__)\n"
-        "    gfScrInitGL4ES();\n"
+        "    GfScrInitGL4ES();\n"
         "#endif\n",
     )
     text = replace_exact(
@@ -382,7 +382,7 @@ def main() -> int:
         text,
         "    else\n    {\n        SDL_GL_MakeCurrent(GfuiWindow,GLContext);\n    }\n    return true;\n}",
         "    else\n    {\n        SDL_GL_MakeCurrent(GfuiWindow,GLContext);\n#if defined(__ANDROID__)\n"
-        "        gfScrInitGL4ES();\n#endif\n"
+        "        GfScrInitGL4ES();\n#endif\n"
         "    }\n    return true;\n}",
     )
     staged[path] = text
