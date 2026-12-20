@@ -130,7 +130,7 @@ def render_map_texture_function(groups: dict[str, list[str]]) -> str:
         "        || source.find(\"barrier\") != std::string::npos",
         "        || source.find(\"guardrail\") != std::string::npos",
         "        || source.find(\"fence\") != std::string::npos",
-        "        || source.find(\"rail\") != std::string::npos)",
+        "        || source.find(\"railing\") != std::string::npos)",
         "    {",
         "        selectedTextures = metalTextures;",
         "        selectedTextureCount = sizeof(metalTextures) / sizeof(metalTextures[0]);",
