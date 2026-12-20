@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
 #ifndef SD_WEATHER_SURFACE_H
 #define SD_WEATHER_SURFACE_H
 
