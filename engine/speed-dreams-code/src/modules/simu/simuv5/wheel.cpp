@@ -740,8 +740,11 @@ void SimWheelUpdateForce(tCar *car, int index)
     Bx = wheel->mfB * stmp;
     F = sin(wheel->mfC * atan(Bx * (1.0f - wheel->mfE) + wheel->mfE * atan(Bx))) * (1.0f + stmp * simSkidFactor[car->carElt->_skillLevel]);
 
-    // load sensitivity
-    mu = wheel->mu * (wheel->lfMin + (wheel->lfMax - wheel->lfMin) * exp(wheel->lfK * wheel->forces.z / wheel->opLoad));
+    // load sensitivity (shared by dry and wet compound grip)
+    const tdble loadFactor = wheel->lfMin
+        + (wheel->lfMax - wheel->lfMin)
+        * exp(wheel->lfK * wheel->forces.z / wheel->opLoad);
+    mu = wheel->mu * loadFactor;
 
     //temperature and degradation
     if (tyredeg_enabled(car))
@@ -759,7 +762,8 @@ void SimWheelUpdateForce(tCar *car, int index)
     // water, then apply a bounded high-speed aquaplaning penalty.
     if (car->features & FEAT_COMPOUNDS)
     {
-        mu += sdweather::clampUnit(wheel->surfaceWater) * (wheel->muWet - wheel->mu);
+        const tdble wetMu = wheel->muWet * loadFactor * tireCond;
+        mu += sdweather::clampUnit(wheel->surfaceWater) * (wetMu - mu);
     }
     mu *= sdweather::aquaplaningGripFactor(
         wheel->surfaceWater, wheel->treadDepth, v);
