@@ -206,9 +206,8 @@ def render_map_texture_function(groups: dict[str, list[str]]) -> str:
         "    }",
         "    return selectedTextures[textureHash % selectedTextureCount];",
         "}",
-    ]);
-    return lines.join("\n");
-}
+    ])
+    return "\n".join(lines)
 
 
 def main() -> int:
