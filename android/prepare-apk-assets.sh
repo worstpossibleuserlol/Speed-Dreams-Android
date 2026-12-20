@@ -15,7 +15,8 @@ cp -a "${DATA_SOURCE}/data/." "${DATA_DEST}/"
 
 python3 "${ROOT}/android/download-materials.py" \
     --manifest "${ROOT}/android/texture-materials.txt" \
-    --output "${DATA_DEST}"
+    --output "${DATA_DEST}" \
+    --source-root "${ROOT}/assets/vendor"
 
 mkdir -p "${DATA_DEST}/licenses"
 while IFS= read -r -d '' license; do
@@ -24,6 +25,20 @@ while IFS= read -r -d '' license; do
     cp "${license}" "${DATA_DEST}/licenses/${rel}"
 done < <(find "${DATA_SOURCE}" -type f \
     \( -iname 'LICENSE*' -o -iname 'COPYING*' -o -iname 'NOTICE*' \) -print0)
+
+# Preserve the CC0 license texts beside the imported material maps.
+for vendor in \
+    ambientcg-asphalt polyhaven-ground-terrain ambientcg-painted-metal \
+    ambientcg-tiles polyhaven-stone ambientcg-concrete ambientcg-plastic \
+    ambientcg-fabric ambientcg-wood; do
+    source_dir="${ROOT}/assets/vendor/${vendor}"
+    license_file="$(find "${source_dir}" -maxdepth 1 -type f \
+        \( -iname 'LICENSE*' -o -iname 'COPYING*' -o -iname 'NOTICE*' \) -print -quit)"
+    [[ -n "${license_file}" ]] || { echo "Missing license for ${vendor}" >&2; exit 5; }
+    license_dest="${DATA_DEST}/licenses/CC0/${vendor}"
+    mkdir -p "${license_dest}"
+    cp "${license_file}" "${license_dest}/"
+done
 
 # Shared libraries and engine plug-ins are packaged as native JNI libraries.
 # Do not copy executable .so files into assets/private writable storage.
