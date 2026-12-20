@@ -288,3 +288,10 @@ their code, assets, tests and in-game evidence pass the acceptance rules above.
   water-film physics update.
 - The HUD reads the public telemetry accessor rather than reaching into
   simulation-private wheel structures.
+
+
+### Overcast lighting correction
+- Corrected the low-visibility/high-cloud lighting branch to use the matching
+  red, green and blue sun-colour components for ambient, diffuse and specular
+  scene light. This removes an unintended red-channel tint during heavy
+  cloud or reduced-visibility conditions.

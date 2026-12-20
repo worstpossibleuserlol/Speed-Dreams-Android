@@ -209,3 +209,10 @@ Per-wheel water film is now carried through the public car telemetry structure.
 It is initialized during wheel setup and refreshed every simulation update.
 The graphics HUD consumes the public accessor, keeping simulation-private
 wheel state out of the renderer.
+
+
+### Low-visibility light colour fix
+The overcast/low-visibility lighting path now reads matching RGB components
+for ambient, diffuse and specular sunlight rather than reusing the red channel
+for all three. This preserves the intended sky and environment colour under
+heavy cloud cover and reduced visibility.

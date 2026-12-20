@@ -1224,18 +1224,18 @@ void grUpdateLight( void )
     else
     {
         SceneAmbiant[0] = (sun_color[0]*0.25f + CloudsColor[0]*0.75f) * sky_brightness;
-        SceneAmbiant[1] = (sun_color[0]*0.25f + CloudsColor[1]*0.75f) * sky_brightness;
-        SceneAmbiant[2] = (sun_color[0]*0.25f + CloudsColor[2]*0.75f) * sky_brightness;
+        SceneAmbiant[1] = (sun_color[1]*0.25f + CloudsColor[1]*0.75f) * sky_brightness;
+        SceneAmbiant[2] = (sun_color[2]*0.25f + CloudsColor[2]*0.75f) * sky_brightness;
         SceneAmbiant[3] = 1.0;
 
         SceneDiffuse[0] = (sun_color[0]*0.25f + FogColor[0]*0.75f) * sky_brightness;
-        SceneDiffuse[1] = (sun_color[0]*0.25f + FogColor[1]*0.75f) * sky_brightness;
-        SceneDiffuse[2] = (sun_color[0]*0.25f + FogColor[2]*0.75f) * sky_brightness;
+        SceneDiffuse[1] = (sun_color[1]*0.25f + FogColor[1]*0.75f) * sky_brightness;
+        SceneDiffuse[2] = (sun_color[2]*0.25f + FogColor[2]*0.75f) * sky_brightness;
         SceneDiffuse[3] = 1.0;
 
         SceneSpecular[0] = sun_color[0] * sky_brightness;
-        SceneSpecular[1] = sun_color[0] * sky_brightness;
-        SceneSpecular[2] = sun_color[0] * sky_brightness;
+        SceneSpecular[1] = sun_color[1] * sky_brightness;
+        SceneSpecular[2] = sun_color[2] * sky_brightness;
         SceneSpecular[3] = 1.0;
     }
 
