@@ -97,12 +97,17 @@ if(SD_ANDROID_BUILD_ENGINE)
 
     add_subdirectory("${SD_ENGINE_SOURCE}" "${CMAKE_BINARY_DIR}/speed-dreams-engine")
 
-    # Enable the 200-entry CC0 diffuse-material catalogue in the live SSG
-    # track loader. The APK staging step provides the matching files under
-    # the game's data directory before SDL_main starts.
+    # SSG directly references legacy GLU calls and NV/GLX entry points.
+    # These Android compatibility implementations live in this small static
+    # library, which also brings in GL4ES as a transitive dependency.
     if(NOT TARGET ssggraph)
         message(FATAL_ERROR "The Android build must include the SSG graphics module.")
     endif()
+    target_link_libraries(ssggraph speed_dreams_glu_compat)
+
+    # Enable the 200-entry CC0 diffuse-material catalogue in the live SSG
+    # track loader. The APK staging step provides the matching files under
+    # the game's data directory before SDL_main starts.
     target_compile_definitions(ssggraph PRIVATE SD_ENHANCED_TRACK_MATERIALS=1)
 
     message(STATUS "Configured the complete Speed Dreams native engine for Android ARM64.")
