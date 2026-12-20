@@ -10,6 +10,9 @@ on:
     paths:
       - .github/workflows/build-android-engine.yml
       - android/**
+      - assets/polyhaven-reflections/**
+      - tools/import_polyhaven_reflection.py
+      - tools/tests/test_polyhaven_reflection_importer.py
       - docs/ENGINE_SOURCE.md
       - engine/speed-dreams-code/**
       - vcpkg.json
@@ -75,6 +78,14 @@ jobs:
           python -m py_compile android/download-materials.py
           python android/download-materials.py --validate-only
           python android/download-materials.py --validate-source-maps --source-root assets/vendor
+
+      - name: Download and verify CC0 environment reflection fallback
+        run: |
+          python -m py_compile tools/import_polyhaven_reflection.py
+          python tools/import_polyhaven_reflection.py \
+            --manifest assets/polyhaven-reflections/default-environment.json \
+            --output build/polyhaven-reflection/env-polyhaven.jpg \
+            --manifest-output build/polyhaven-reflection/reflection-manifest.json
 
       - name: Verify and patch vendored engine source
         run: |
