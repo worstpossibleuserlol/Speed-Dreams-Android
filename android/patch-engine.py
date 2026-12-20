@@ -101,6 +101,8 @@ def render_map_texture_function(groups: dict[str, list[str]]) -> str:
         "        _mapTextures.find(pszSrcFileName);",
         "    if (iterTex != _mapTextures.end())",
         "        return iterTex->second.c_str();",
+        "    if (isacar || isawheel || isawindow)",
+        "        return pszSrcFileName;",
         "    if (!_bEnhancedTrackMaterials)",
         "        return pszSrcFileName;",
         "",
