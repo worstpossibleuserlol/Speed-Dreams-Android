@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
 #include <cassert>
 #include <cmath>
 #include "../../engine/speed-dreams-code/src/modules/simu/simuv5/weather_surface.h"
