@@ -23,7 +23,7 @@ done < <(find "${BUILD_DIR}" -type f -name '*.so' \
 STL="${NDK_DIR}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"
 [[ -f "${STL}" ]] || { echo "NDK shared C++ runtime not found: ${STL}" >&2; exit 4; }
 cp "${STL}" "${DEST}/libc++_shared.so"
-for library in libmain.so libGL.so ssggraph.so snddefault.so simuv5.so legacymenu.so libc++_shared.so; do
+for library in libmain.so libGL.so ssggraph.so snddefault.so simuv5.so legacymenu.so dandroid.so libc++_shared.so; do
     [[ -s "${DEST}/${library}" ]] || { echo "Missing packaged library: ${library}" >&2; exit 5; }
 done
 echo "Prepared $(find "${DEST}" -maxdepth 1 -type f -name '*.so' | wc -l) ARM64 shared libraries."
