@@ -799,6 +799,7 @@ grLoadBackground()
     // Environment Mapping Settings
     // 1) Horizontal reflexions of the track objects (env.png & co)
     bool bUseEnvPng = false;   // Avoid crash with missing env.rgb files (i.e. Wheel-1)
+    bool bUsePolyHavenEnv = false; // Optional high-quality Android reflection fallback.
     bool bDoNotUseEnv = false; // Avoid crash with missing env.png
     grEnvSelector = new ssgStateSelector(graphic->envnb);
 
@@ -810,15 +811,28 @@ grLoadBackground()
         // Avoid crash with missing env.rgb files (i.e. Wheel-1)
         if (!envst)
         {
-            GfLogWarning("Failed : trying fallback env.png\n");
-            envst = (ssgSimpleState*)grSsgLoadTexState("env.png");
-            if (!envst) {
-                GfLogError("No usable Environment Mapping Image for #%d : stop displaying graphics!\n", i);
-                bDoNotUseEnv = true;
-                break;
-            }
-            else
+            GfLogWarning("Failed : trying a shared environment fallback\n");
+#ifdef __ANDROID__
+            // This tone-mapped CC0 panorama is staged by the Android build.
+            // Keep every track-provided environment map as the first choice.
+            envst = (ssgSimpleState*)grSsgLoadTexState("env-polyhaven.jpg", 0);
+            if (envst)
+            {
+                bUsePolyHavenEnv = true;
                 bUseEnvPng = true;
+            }
+#endif
+            if (!envst)
+            {
+                envst = (ssgSimpleState*)grSsgLoadTexState("env.png");
+                if (!envst) {
+                    GfLogError("No usable Environment Mapping Image for #%d : stop displaying graphics!\n", i);
+                    bDoNotUseEnv = true;
+                    break;
+                }
+                else
+                    bUseEnvPng = true;
+            }
         }
         envst->enable(GL_BLEND);
         grEnvSelector->setStep(i, envst);
@@ -829,7 +843,13 @@ grLoadBackground()
 
     // Avoid crash with missing env.rgb files (i.e. Wheel-1)
     GfLogTrace("Loading global env. mapping image :\n");
-    if (bUseEnvPng)
+    if (bUsePolyHavenEnv)
+    {
+        grEnvState = grSsgEnvTexState("env-polyhaven.jpg", cgrMultiTexState::modulate, 0);
+        if (!grEnvState)
+            grEnvState = grSsgEnvTexState("env.png", cgrMultiTexState::modulate);
+    }
+    else if (bUseEnvPng)
         grEnvState = grSsgEnvTexState("env.png", cgrMultiTexState::modulate);
     else if (bDoNotUseEnv)
         GfLogError("No env.png found!\n");
