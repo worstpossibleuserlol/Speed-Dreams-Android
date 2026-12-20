@@ -144,8 +144,6 @@ def discover_companion_maps(rows: list[dict[str, Any]]) -> None:
         }
         if "normal" not in row["maps"]:
             raise RuntimeError(f"selected material is missing its 2K GL normal map: {material}")
-        if "roughness" not in row["maps"] and "packed_arm" not in row["maps"]:
-            raise RuntimeError(f"selected material lacks roughness/ARM data: {material}")
 
 
 def download_map(row: dict[str, Any], channel: str, source_path: str, output: Path) -> dict[str, Any]:
