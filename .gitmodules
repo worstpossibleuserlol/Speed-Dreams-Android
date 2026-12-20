@@ -1,0 +1,7 @@
+[submodule "assets/vendor/ambientcg-tiles"]
+	path = assets/vendor/ambientcg-tiles
+	url = https://github.com/zuujis-cc0/ambientcg-materials-tiles.git
+
+[submodule "assets/vendor/ambientcg-concrete"]
+	path = assets/vendor/ambientcg-concrete
+	url = https://github.com/zuujis-cc0/ambientcg-materials-concrete.git
