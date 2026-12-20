@@ -314,3 +314,12 @@ their code, assets, tests and in-game evidence pass the acceptance rules above.
   reading its visibility or updating its position.
 - Regression coverage includes zero, negative, NaN, infinite and very large
   visibility values.
+
+
+### Texture mipmap failure handling
+- Texture upload validates dimensions and channel counts, caps the mip chain
+  at the 20 available levels, and checks allocation-size arithmetic and
+  allocation success before generating each mip.
+- The GPU proxy-size fallback stops at 1×1 or after 20 attempts, frees
+  unconsumed mip buffers, and returns a clean failure instead of shifting
+  dimensions toward zero indefinitely.

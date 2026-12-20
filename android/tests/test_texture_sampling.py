@@ -25,6 +25,25 @@ class TextureSamplingTests(unittest.TestCase):
         self.assertIn("GfglFeatures::InvalidInt", body)
         self.assertIn("GL_TEXTURE_MAX_ANISOTROPY_EXT", body)
 
+    def test_mipmap_builder_has_a_bounded_minimum_size_fallback(self):
+        start = self.text.index("bool grMakeMipMaps (GLubyte *image")
+        end = self.text.index("void doAnisotropicFiltering", start)
+        body = self.text[start:end]
+        self.assertIn("(xsize <= 1 && ysize <= 1)", body)
+        self.assertIn("++proxyAttempts >= 20", body)
+        self.assertIn("xsize = std::max(1, xsize >> 1)", body)
+        self.assertIn("ysize = std::max(1, ysize >> 1)", body)
+        self.assertIn("grFreeMipLevels(texels)", body)
+
+    def test_mipmap_allocation_and_level_count_are_checked(self):
+        start = self.text.index("bool grMakeMipMaps (GLubyte *image")
+        end = self.text.index("void doAnisotropicFiltering", start)
+        body = self.text[start:end]
+        self.assertIn("if (l2 >= 20)", body)
+        self.assertIn("if (!texels[l2])", body)
+        self.assertIn("std::numeric_limits<size_t>::max()", body)
+        self.assertIn("zsize < 1 || zsize > 4", body)
+
     def test_png_and_jpeg_keep_the_shared_filtering_path(self):
         self.assertEqual(self.text.count("doAnisotropicFiltering();"), 4)  # declaration plus three upload paths
 

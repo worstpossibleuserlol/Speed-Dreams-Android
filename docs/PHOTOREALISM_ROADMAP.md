@@ -231,3 +231,10 @@ The dynamic-sky fog pass now checks its sky object before use and computes
 GL_EXP2 density through a finite, bounded helper. Zero, negative, non-finite
 and extreme visibility values cannot pass an invalid density into the GL
 state.
+
+
+### Texture loader stability
+The texture mipmap builder now validates image metadata, bounds the number of
+generated levels, checks every allocation and prevents size-arithmetic
+overflow. If the GPU rejects increasingly smaller proxy textures, the loader
+stops at 1×1 or after a finite attempt limit and frees the remaining mip data.

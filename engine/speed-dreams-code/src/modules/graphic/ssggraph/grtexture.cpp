@@ -24,6 +24,8 @@
 #include <glfeatures.h> // GfglFeatures
 
 #include "grtexture.h"
+#include <algorithm>
+#include <limits>
 
 #include "grutil.h"
 
@@ -227,182 +229,180 @@ cgrSGIHeader::cgrSGIHeader(const char *fname, ssgTextureInfo* info)
         doAnisotropicFiltering();
 }
 
+static void grFreeMipLevels(GLubyte *levels[20])
+{
+    for (int i = 0; i < 20; ++i)
+    {
+        free(levels[i]);
+        levels[i] = NULL;
+    }
+}
+
 bool grMakeMipMaps (GLubyte *image, int xsize, int ysize, int zsize, int mipmap)
 {
-
-
-    if (!((xsize & (xsize-1))==0) || !((ysize & (ysize-1))==0)) {
-        ulSetError ( UL_WARNING, "Map is not a power-of-two in size!" ) ;
-        return false ;
+    if (!image || xsize <= 0 || ysize <= 0 || zsize < 1 || zsize > 4)
+    {
+        if (image)
+            free(image);
+        ulSetError(UL_WARNING, "SSG: Invalid texture image dimensions or channel count.");
+        return false;
     }
 
-    GLubyte *texels[20];   // One element per level of MIPmap.
-
-    for (int l = 0; l < 20; l++) {
-        texels [l] = NULL;
+    if (!((xsize & (xsize - 1)) == 0) || !((ysize & (ysize - 1)) == 0))
+    {
+        ulSetError(UL_WARNING, "Map is not a power-of-two in size!");
+        free(image);
+        return false;
     }
 
+    GLubyte *texels[20];
+    for (int l = 0; l < 20; ++l)
+        texels[l] = NULL;
     texels[0] = image;
 
-    int lev;
-
-    for (lev = 0 ;((xsize >> (lev+1)) != 0 || (ysize >> (lev+1)) != 0); lev++) {
-        // Suffix '1' is the higher level map, suffix '2' is the lower level.
-        int l1 = lev;
-        int l2 = lev+1;
-        int w1 = xsize >> l1;
-        int h1 = ysize >> l1;
-        int w2 = xsize >> l2;
-        int h2 = ysize >> l2;
-
-        if (w1 <= 0) {
-            w1 = 1;
-        }
-        if (h1 <= 0) {
-            h1 = 1;
-        }
-        if (w2 <= 0) {
-            w2 = 1;
-        }
-        if (h2 <= 0) {
-            h2 = 1;
+    int lev = 0;
+    for (lev = 0; ((xsize >> (lev + 1)) != 0 || (ysize >> (lev + 1)) != 0); ++lev)
+    {
+        const int l1 = lev;
+        const int l2 = lev + 1;
+        if (l2 >= 20)
+        {
+            grFreeMipLevels(texels);
+            ulSetError(UL_WARNING, "SSG: Texture exceeds supported mip level count.");
+            return false;
         }
 
-        texels[l2] = (GLubyte*)malloc( sizeof(GLubyte) * w2*h2*zsize );
+        int w1 = std::max(1, xsize >> l1);
+        int h1 = std::max(1, ysize >> l1);
+        int w2 = std::max(1, xsize >> l2);
+        int h2 = std::max(1, ysize >> l2);
 
-        for (int x2 = 0; x2 < w2; x2++) {
-            for (int y2 = 0; y2 < h2; y2++) {
-                for (int c = 0; c < zsize; c++) {
-                    int x1 = x2 + x2;
-                    int x1_1 = (x1 + 1) % w1;
-                    int y1 = y2 + y2;
-                    int y1_1 = (y1 + 1) % h1;
-                    int t1 = texels[l1][(y1*w1 + x1)*zsize + c];
-                    int t2 = texels[l1][(y1_1*w1 + x1)*zsize + c];
-                    int t3 = texels[l1][(y1*w1 + x1_1)*zsize + c];
-                    int t4 = texels[l1][(y1_1*w1 + x1_1)*zsize + c];
+        const size_t maxSize = std::numeric_limits<size_t>::max();
+        if ((size_t)w2 > maxSize / (size_t)h2 ||
+            (size_t)w2 * (size_t)h2 > maxSize / (size_t)zsize)
+        {
+            grFreeMipLevels(texels);
+            ulSetError(UL_WARNING, "SSG: Mipmap allocation size overflow.");
+            return false;
+        }
 
-                    if (c == 3) { // Alpha.
-                        int a = t1;
-                        if (t2 > a) {
-                            a = t2;
-                        }
-                        if (t3 > a) {
-                            a = t3;
-                        }
-                        if (t4 > a) {
-                            a = t4;
-                        }
-                        texels[l2][(y2*w2 + x2)*zsize + c] = a;
-                    } else {
-                        texels[l2][(y2*w2 + x2)*zsize + c] = ( t1 + t2 + t3 + t4 )/4;
+        const size_t levelBytes = (size_t)w2 * (size_t)h2 * (size_t)zsize;
+        texels[l2] = (GLubyte*)malloc(levelBytes);
+        if (!texels[l2])
+        {
+            grFreeMipLevels(texels);
+            ulSetError(UL_WARNING, "SSG: Unable to allocate mipmap level.");
+            return false;
+        }
+
+        for (int x2 = 0; x2 < w2; ++x2)
+        {
+            for (int y2 = 0; y2 < h2; ++y2)
+            {
+                for (int c = 0; c < zsize; ++c)
+                {
+                    const int x1 = x2 + x2;
+                    const int x1_1 = (x1 + 1) % w1;
+                    const int y1 = y2 + y2;
+                    const int y1_1 = (y1 + 1) % h1;
+                    const int t1 = texels[l1][(y1 * w1 + x1) * zsize + c];
+                    const int t2 = texels[l1][(y1_1 * w1 + x1) * zsize + c];
+                    const int t3 = texels[l1][(y1 * w1 + x1_1) * zsize + c];
+                    const int t4 = texels[l1][(y1_1 * w1 + x1_1) * zsize + c];
+
+                    if (c == 3)
+                    {
+                        const int alpha = std::max(std::max(t1, t2), std::max(t3, t4));
+                        texels[l2][(y2 * w2 + x2) * zsize + c] = (GLubyte)alpha;
+                    }
+                    else
+                    {
+                        texels[l2][(y2 * w2 + x2) * zsize + c] =
+                            (GLubyte)((t1 + t2 + t3 + t4) / 4);
                     }
                 }
             }
         }
     }
 
-    texels[lev + 1] = NULL;
+    if (lev + 1 < 20)
+        texels[lev + 1] = NULL;
 
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glHint(GL_TEXTURE_COMPRESSION_HINT_ARB, GL_NICEST);
     int map_level = 0;
 
-    GLint ww;
-
     GLint textureTargetFormat;
-    if (GfglFeatures::self().isSelected(GfglFeatures::TextureCompression)) {
-        //GfTrace("COMPRESSOR: ");
-
-        switch (zsize) {
-            case 1:
-                textureTargetFormat = GL_COMPRESSED_LUMINANCE_ARB;
-                //GfTrace("GL_COMPRESSED_LUMINANCE_ARB\n");
-                break;
-            case 2:
-                textureTargetFormat = GL_COMPRESSED_LUMINANCE_ALPHA_ARB;
-                //GfTrace("GL_COMPRESSED_LUMINANCE_ALPHA_ARB\n");
-                break;
-            case 3:
-                textureTargetFormat = GL_COMPRESSED_RGB_ARB;
-                //GfTrace("GL_COMPRESSED_RGB_ARB\n");
-                break;
-            default:
-                textureTargetFormat = GL_COMPRESSED_RGBA_ARB;
-                //GfTrace("GL_COMPRESSED_RGBA_ARB\n");
-                break;
+    if (GfglFeatures::self().isSelected(GfglFeatures::TextureCompression))
+    {
+        switch (zsize)
+        {
+            case 1: textureTargetFormat = GL_COMPRESSED_LUMINANCE_ARB; break;
+            case 2: textureTargetFormat = GL_COMPRESSED_LUMINANCE_ALPHA_ARB; break;
+            case 3: textureTargetFormat = GL_COMPRESSED_RGB_ARB; break;
+            default: textureTargetFormat = GL_COMPRESSED_RGBA_ARB; break;
         }
-    } else {
+    }
+    else
+    {
         textureTargetFormat = zsize;
-        //GfTrace("NON COMPRESSOR\n");
     }
 
-    const int tlimit = GfglFeatures::self().getSelected(GfglFeatures::TextureMaxSize);
+    int textureLimit = GfglFeatures::self().getSelected(GfglFeatures::TextureMaxSize);
+    if (textureLimit <= 0)
+        textureLimit = 4096;
 
-    do {
-        if (xsize > tlimit || ysize > tlimit) {
-            ww = 0;
-        } else {
-
-            glTexImage2D(GL_PROXY_TEXTURE_2D, map_level, textureTargetFormat, xsize, ysize, FALSE /* Border */,
-                                    (zsize==1)?GL_LUMINANCE:
-                                    (zsize==2)?GL_LUMINANCE_ALPHA:
-                                    (zsize==3)?GL_RGB:
-                                            GL_RGBA,
-                                    GL_UNSIGNED_BYTE, NULL);
-
-            glGetTexLevelParameteriv(GL_PROXY_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &ww);
+    GLint proxyWidth = 0;
+    int proxyAttempts = 0;
+    while (proxyWidth == 0)
+    {
+        if (xsize <= textureLimit && ysize <= textureLimit)
+        {
+            glTexImage2D(GL_PROXY_TEXTURE_2D, map_level, textureTargetFormat,
+                         xsize, ysize, FALSE,
+                         (zsize == 1) ? GL_LUMINANCE :
+                         (zsize == 2) ? GL_LUMINANCE_ALPHA :
+                         (zsize == 3) ? GL_RGB : GL_RGBA,
+                         GL_UNSIGNED_BYTE, NULL);
+            glGetTexLevelParameteriv(GL_PROXY_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &proxyWidth);
         }
 
-        if (ww == 0) {
-            free( texels[0] );
-            xsize >>= 1;
-            ysize >>= 1;
-            for (int l = 0; texels [l] != NULL; l++) {
-                texels [l] = texels[l+1];
-            }
+        if (proxyWidth != 0)
+            break;
 
-            if (xsize < 8 && ysize < 8) {
-                //ulSetError (UL_FATAL, "SSG: OpenGL will not accept a downsized version ?!?");
-            }
-        }
-    } while (ww == 0);
-
-
-    for (int i = 0; texels[i] != NULL; i++) {
-        int w = xsize >> i;
-        int h = ysize >> i;
-
-        if (w <= 0) {
-            w = 1;
-        }
-        if (h <= 0) {
-            h = 1;
+        // A rejected 1x1 proxy (or exhausted fallback budget) must terminate
+        // cleanly; never shift dimensions to zero or loop forever.
+        if ((xsize <= 1 && ysize <= 1) || ++proxyAttempts >= 20)
+        {
+            grFreeMipLevels(texels);
+            ulSetError(UL_WARNING, "SSG: GPU rejected texture at minimum supported size.");
+            return false;
         }
 
-        if (mipmap == TRUE || i == 0) {
-            glTexImage2D  ( GL_TEXTURE_2D,
-                        map_level, textureTargetFormat, w, h, FALSE /* Border */,
-                                (zsize==1)?GL_LUMINANCE:
-                                (zsize==2)?GL_LUMINANCE_ALPHA:
-                                (zsize==3)?GL_RGB:
-                                        GL_RGBA,
-                                GL_UNSIGNED_BYTE, (GLvoid *) texels[i] ) ;
+        free(texels[0]);
+        for (int l = 0; l < 19; ++l)
+            texels[l] = texels[l + 1];
+        texels[19] = NULL;
+        xsize = std::max(1, xsize >> 1);
+        ysize = std::max(1, ysize >> 1);
+    }
 
-
-            /*int compressed;
-            glGetTexLevelParameteriv(GL_TEXTURE_2D, map_level, GL_TEXTURE_COMPRESSED_ARB, &compressed);
-            if (compressed == GL_TRUE) {
-                int csize;
-                glGetTexLevelParameteriv(GL_TEXTURE_2D, map_level, GL_TEXTURE_COMPRESSED_IMAGE_SIZE_ARB, &csize);
-                GfTrace("compression ratio: %d to %d\n", csize, w*h*zsize);
-            } else {
-                GfTrace("not compressed\n");
-            }*/
+    for (int i = 0; i < 20 && texels[i] != NULL; ++i)
+    {
+        const int w = std::max(1, xsize >> i);
+        const int h = std::max(1, ysize >> i);
+        if (mipmap == TRUE || i == 0)
+        {
+            glTexImage2D(GL_TEXTURE_2D, map_level, textureTargetFormat,
+                         w, h, FALSE,
+                         (zsize == 1) ? GL_LUMINANCE :
+                         (zsize == 2) ? GL_LUMINANCE_ALPHA :
+                         (zsize == 3) ? GL_RGB : GL_RGBA,
+                         GL_UNSIGNED_BYTE, (GLvoid*)texels[i]);
         }
-
-        map_level++ ;
-        free( texels[i] );
+        ++map_level;
+        free(texels[i]);
+        texels[i] = NULL;
     }
 
     return true;
