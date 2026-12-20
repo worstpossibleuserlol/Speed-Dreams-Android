@@ -6,6 +6,7 @@ on:
       - android/full-engine-arm64
       - android/apk-readiness
       - android/native-library-loader
+      - graphics/photorealism-expansion-1000
     paths:
       - .github/workflows/build-android-engine.yml
       - android/**
