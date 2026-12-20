@@ -44,7 +44,17 @@ set(OPTION_OSGGRAPH OFF CACHE BOOL "Build OSG renderer" FORCE)
 set(OPTION_XRANDR OFF CACHE BOOL "Disable XRandR on Android" FORCE)
 set(OPTION_GLEXTPROTOTYPES OFF CACHE BOOL "Do not use desktop GL extension prototypes" FORCE)
 set(OPTION_TRACKEDITOR OFF CACHE BOOL "Do not build desktop TrackEditor tools" FORCE)
-set(SD_ASSUME_DATADIR ON CACHE BOOL "Allow engine compilation before game data is packaged" FORCE)
+set(SD_BASE_DATA_SOURCE "${SD_ENGINE_SOURCE}/speed-dreams-data")
+if(NOT EXISTS "${SD_BASE_DATA_SOURCE}/CMakeLists.txt")
+    message(FATAL_ERROR
+        "Pinned Speed Dreams base-data submodule is missing: ${SD_BASE_DATA_SOURCE}. "
+        "Run git submodule update --init --recursive from the repository root."
+    )
+endif()
+
+# Build and install the engine's pinned base data. This includes the built-in
+# Downloads menu configuration and its official cars/tracks asset database URL.
+set(SD_ASSUME_DATADIR OFF CACHE BOOL "Build and install the pinned Speed Dreams base data" FORCE)
 
 # Stage the exact 100-material manifest as 2K diffuse maps. The legacy SSG
 # renderer consumes these maps today; PBR companion maps remain in the source
