@@ -94,6 +94,10 @@ jobs:
             android/tests/windshield_effects_test.cpp \
             -o /tmp/windshield_effects_test
           /tmp/windshield_effects_test
+          g++ -std=c++11 -Wall -Wextra -Werror \
+            android/tests/tire_spray_test.cpp \
+            -o /tmp/tire_spray_test
+          /tmp/tire_spray_test
 
       - name: Set up Java 17
         uses: actions/setup-java@v4

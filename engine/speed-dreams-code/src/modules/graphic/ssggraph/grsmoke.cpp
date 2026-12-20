@@ -25,6 +25,9 @@
 #include "grcar.h"      //grCarInfo
 #include "grscene.h"	//SmokeAnchor
 #include "grutil.h"     //urandom
+#include "tire_spray.h"
+
+#include <cmath>
 
 #ifdef DMALLOC
 #include "dmalloc.h"
@@ -276,6 +279,24 @@ grAddSmoke(tCarElt *car, const double t)
                         {
                             sd.Init(0.6f, 0.6f, 0.6f, 0.45f, 0.0f, 10.5f, 0.25f);
                         }//if grWater
+
+                        // The simulation stores water film per wheel. Use it
+                        // to create pale, short-lived spray even when the tyre
+                        // is rolling cleanly rather than spinning or skidding.
+                        const double wheelWater = sdtire_spray::clampUnit(
+                            car->priv.wheel[i].surfaceWater);
+                        const double carSpeed = std::sqrt(std::max(0.0, (double)spd2));
+                        const double sprayStrength =
+                            sdtire_spray::sprayStrength(wheelWater, carSpeed);
+                        if (sdtire_spray::shouldEmitWaterSpray(wheelWater, carSpeed))
+                        {
+                            const float spray = (float)sprayStrength;
+                            sd.Init(0.66f + 0.05f * spray,
+                                    0.76f + 0.06f * spray,
+                                    0.86f + 0.08f * spray,
+                                    0.30f + 0.20f * spray,
+                                    0.10f, 8.0f, 0.15f + 0.18f * spray);
+                        }
 
                         //!Add smoke
                         cGrSmoke tmp;
@@ -615,9 +636,13 @@ cGrSmoke::Add(tCarElt *car, const int i, const double t,
         tdble smoke_life_coefficient = sd->smoke_life_coefficient * (1.0f - urandom() * urandom());
         tdble spd_fx = tanh(0.001f * car->_reaction[i]) * sd->smoke_speed_coefficient * sqrt(spd2);
         double slip = MAX(0.0, ((car->_wheelSpinVel(i) * car->_wheelRadius(i)) - fabs(car->_speed_x)) - 9.0);
+        const double waterFilm = sdtire_spray::clampUnit(car->priv.wheel[i].surfaceWater);
+        const double carSpeed = std::sqrt(std::max(0.0, (double)spd2));
+        const double sprayStrength = sdtire_spray::sprayStrength(waterFilm, carSpeed);
+        const bool waterSpray = sdtire_spray::shouldEmitWaterSpray(waterFilm, carSpeed);
         bool skidsmoke = (car->_skid[i] + 0.025f * urandom() * spd_fx > urandom() + sd->threshold); // instead of 0.3, to randomize
 
-        if (skidsmoke || slip > 0.0)
+        if (skidsmoke || slip > 0.0 || waterSpray)
         { // smoke from driven wheel spin
             float init_speed_z = 0.1f + (float) (slip/20);
             float stretch_factor = 0.2f;
@@ -650,12 +675,25 @@ cGrSmoke::Add(tCarElt *car, const int i, const double t,
 
             smoke->vvx *= init_speed;
             smoke->vvy *= init_speed;
+            if (waterSpray)
+            {
+                // Throw the spray rearward relative to the vehicle's motion,
+                // with lift increasing smoothly with tyre water film.
+                const tdble trailingFactor =
+                    (tdble)sdtire_spray::trailingVelocityFactor(sprayStrength);
+                smoke->vvx -= car->_speed_X * trailingFactor;
+                smoke->vvy -= car->_speed_Y * trailingFactor;
+                smoke->vvz += (tdble)sdtire_spray::liftVelocity(sprayStrength);
+            }
             smoke->setState(mst);
             smoke->setCullFace(0);
 
             //printf("%f\n", car->_reaction[i]);
             smoke->max_life = 0.0;
-            if (skidsmoke)
+            if (waterSpray)
+                smoke->max_life = grSmokeLife *
+                    (tdble)sdtire_spray::particleLifetimeFactor(sprayStrength);
+            else if (skidsmoke)
                 smoke->max_life = grSmokeLife *
                         ((car->_skid[i])*sqrt(spd2)+urandom()*spd_fx)/ smoke_life_coefficient;
             else
@@ -672,8 +710,12 @@ cGrSmoke::Add(tCarElt *car, const int i, const double t,
             smoke->sizey = VY_INIT + stretchY;
             smoke->sizez = VZ_INIT + 0.1f * spd_fx;
 
-            smoke->init_alpha = 1.0/(1.0+0.1*spd_fx);
-            if (skidsmoke)
+            smoke->init_alpha = waterSpray
+                ? 0.42 + 0.38 * sprayStrength
+                : 1.0/(1.0+0.1*spd_fx);
+            if (waterSpray)
+                smoke->vexp = V_EXPANSION + (float)(1.2 * sprayStrength);
+            else if (skidsmoke)
                 smoke->vexp = V_EXPANSION+((car->_skid[i])+.1*spd_fx)*(((float)rand()/(float)RAND_MAX));
             else
                 smoke->vexp = V_EXPANSION+((slip/3)+.1*spd_fx)*(((float)rand()/(float)RAND_MAX));

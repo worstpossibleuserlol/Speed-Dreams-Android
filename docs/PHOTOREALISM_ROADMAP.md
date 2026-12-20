@@ -37,6 +37,13 @@ Priorities are metallic paint and clearcoat, carbon-fibre weave, rubber tread an
 
 Use high-resolution albedo, normal, roughness and AO maps where available. Add mipmaps, sane texture sampling, varied asphalt and gravel, vegetation and grounded trackside materials. Use the pinned HDRIs for look-development and environment lighting after an Android-compatible sampling path is chosen.
 
+### Per-wheel tyre spray
+Tire spray now reads the same per-wheel contact-patch water film used by the
+wet-grip simulation. At sufficient speed and water film, the graphics smoke
+system emits pale, rearward-moving spray particles independently of tyre
+skid smoke. Particle strength, lift and lifetime scale with the bounded film
+value; dry wheels and low speeds do not emit this effect.
+
 ### Weather
 
 Build on the existing SSG rain, sky and track-surface systems. Planned work includes wetness accumulation, puddle masks, changing road friction, tyre spray, windshield water and wipers, fog, cloud transitions and day/night lighting. Wet visuals must be coupled to wet-surface grip changes; glossy roads with unchanged dry grip are not a complete weather implementation.

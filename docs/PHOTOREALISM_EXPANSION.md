@@ -39,6 +39,9 @@ or asset count as proof that a feature works in-game.
   particle batches and restores the legacy OpenGL state it changes.
 - The windshield overlay saves and restores the legacy OpenGL state it changes
   and is not drawn over chase or mirror cameras.
+- Per-wheel tyre water film now drives short-lived pale spray particles,
+  trailing behind moving cars even when their tyres are not skidding. Dry
+  tyres and very low speeds do not emit the new water spray.
 - Standalone C++ regression tests cover frame-rate independence, invalid time
   values, droplet wrapping, and bounded speed/drift.
 - Each windshield bead now retains its own wetness after rain stops. A blade
