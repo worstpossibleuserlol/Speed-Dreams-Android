@@ -158,3 +158,52 @@ remains the source for additional complete vehicles and tracks.
 - The source pack does not add 1,000 individually drivable cars or 1,000
   independent physics systems; vehicle packs still require license, model,
   setup, collision and driving validation.
+
+
+## Verified expansion follow-up
+
+### Native-resolution source pack (built)
+- CI resolved 11 Poly Haven CC0 sources and downloaded **4,894,477,740 bytes**
+  of native source maps before archive compression.
+- The uploaded artifact is **4,775,660,913 bytes** and contains the
+  Zstandard-compressed 8K/16K source pack, its SHA-256 sidecar and per-file
+  manifest.
+- Artifact: [speed-dreams-polyhaven-8k-16k-source-pack](https://github.com/worstpossibleuserlol/Speed-Dreams-Android/actions/runs/50649702952/artifacts/17375524102)
+- Artifact ZIP SHA-256: `7c3de3685cb38b8e4a166ca8de204ba75c1313bc31522ac8287e25cd92a39446`.
+- The four 16K road/pit-lane sets each include diffuse, OpenGL normal,
+  roughness, AO, packed ARM and displacement where published. Six 8K
+  road/gravel/concrete sets and a 16K HDRI environment master complete the
+  curated 11-asset pack.
+- These high-resolution source maps remain an optional offline asset pack.
+  They are not automatically installed in the Android APK or uploaded into
+  GPU memory at once. Runtime use still requires tier selection and channel
+  integration in SSG.
+
+### Low-profile vehicle geometry and brake visuals
+- Added a per-car procedural graphite undertray positioned from the actual
+  front/rear wheel centers, wheel track and tire radii, plus four subtle
+  longitudinal diffuser runners. This is generated as part of the car scene
+  graph and follows the model transform.
+- Brake rotors now use 48 radial segments (up from 16), with a staged steel to
+  hot-glow tint driven by the brake simulation's normalized temperature.
+- Brake temperature now accumulates from brake torque multiplied by wheel
+  angular velocity, cools with vehicle speed, and progressively fades torque
+  in the upper temperature range. Regression tests cover heat, cooling,
+  saturation and fade.
+
+### Android quality defaults
+- Android's default texture-size residency cap is 4096 pixels per side. The
+  existing OpenGL options menu retains higher 8192 and 16384 settings on
+  devices whose driver reports support; the high-resolution masters can
+  therefore be used as source for downscaled runtime textures.
+- Android's default MSAA level is 2 samples rather than the desktop 8-sample
+  default. The user can still change the supported setting in the OpenGL menu.
+- Corrected the existing multitexture-unit default to read the supported unit
+  count rather than the maximum texture-size value.
+
+### Verification
+- Fast expansion CI passed on commit `1df967ca290e36d182d318b743e504a70af11f5e`:
+  [run 50650013133](https://github.com/worstpossibleuserlol/Speed-Dreams-Android/actions/runs/50650013133).
+- Subsequent full Android ARM64 compile runs are validating the undertray and
+  graphics-default changes. Do not treat them as verified until the final
+  engine compile and APK inspection complete.
