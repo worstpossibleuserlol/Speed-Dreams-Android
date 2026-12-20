@@ -5,3 +5,7 @@
 [submodule "assets/vendor/polyhaven-hdri-studio"]
 	path = assets/vendor/polyhaven-hdri-studio
 	url = https://github.com/zuujis-cc0/polyhaven-hdris-studio.git
+
+[submodule "engine/speed-dreams-code"]
+	path = engine/speed-dreams-code
+	url = https://github.com/Sparky-OS/speed-dreams-code.git
