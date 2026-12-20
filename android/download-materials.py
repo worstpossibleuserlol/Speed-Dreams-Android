@@ -7,9 +7,7 @@ import argparse
 import hashlib
 import json
 import sys
-import time
-import urllib.error
-import urllib.request
+import subprocess
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -38,23 +36,6 @@ EXPECTED = {
 }
 MAX_BYTES = 25 * 1024 * 1024
 USER_AGENT = "SpeedDreamsAndroidAssetBuilder/1.0"
-
-
-def request_bytes(url: str, *, accept: str = "*/*", timeout: int = 60) -> bytes:
-    request = urllib.request.Request(
-        url,
-        headers={"User-Agent": USER_AGENT, "Accept": accept},
-    )
-    last_error: Exception | None = None
-    for attempt in range(4):
-        try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
-                return response.read()
-        except (urllib.error.URLError, TimeoutError, OSError) as error:
-            last_error = error
-            if attempt < 3:
-                time.sleep(2 ** attempt)
-    raise RuntimeError(f"request failed for {url}: {last_error}")
 
 
 def load_manifest(path: Path) -> list[dict[str, Any]]:
@@ -96,30 +77,47 @@ def load_manifest(path: Path) -> list[dict[str, Any]]:
     return rows
 
 
-def discover_companion_maps(rows: list[dict[str, Any]]) -> None:
-    """Resolve optional PBR companion channels against each pinned Git tree."""
-    tree_cache: dict[str, set[str]] = {}
+def discover_companion_maps(rows: list[dict[str, Any]], source_root: Path) -> None:
+    """Resolve PBR maps from the exact pinned local submodule checkouts.
+
+    This intentionally avoids GitHub's unauthenticated tree API: CI runners
+    can exhaust its shared rate limit even though the pinned source checkouts
+    are already available as Git submodules.
+    """
+    source_root = source_root.resolve()
+    if not source_root.is_dir():
+        raise RuntimeError(f"Material source root is missing: {source_root}")
+
+    checked_revisions: dict[str, Path] = {}
     for vendor, (repository, revision) in SOURCES.items():
-        api_url = f"https://api.github.com/repos/{repository}/git/trees/{revision}?recursive=1"
-        payload = json.loads(request_bytes(
-            api_url,
-            accept="application/vnd.github+json",
-        ))
-        if payload.get("truncated"):
-            raise RuntimeError(f"GitHub returned a truncated asset tree for {repository}")
-        tree_cache[vendor] = {
-            entry["path"]
-            for entry in payload.get("tree", [])
-            if entry.get("type") == "blob"
-        }
+        source_dir = source_root / vendor
+        if not source_dir.is_dir():
+            raise RuntimeError(
+                f"Pinned material submodule is missing: {source_dir}. "
+                "Initialize the assets/vendor material submodules before building."
+            )
+        try:
+            actual = subprocess.check_output(
+                ["git", "-C", str(source_dir), "rev-parse", "HEAD"],
+                text=True,
+                stderr=subprocess.STDOUT,
+            ).strip()
+        except (OSError, subprocess.CalledProcessError) as error:
+            raise RuntimeError(f"Cannot verify pinned source repository {repository}: {error}") from error
+        if actual != revision:
+            raise RuntimeError(
+                f"Wrong {vendor} revision: {actual}; expected pinned commit {revision}"
+            )
+        checked_revisions[vendor] = source_dir.resolve()
 
     for row in rows:
         vendor = str(row["vendor"])
         material = str(row["material"])
+        source_dir = checked_revisions[vendor]
         diffuse_path = f"{material}/{row['map_path']}"
-        available = tree_cache[vendor]
-        if diffuse_path not in available:
-            raise RuntimeError(f"pinned diffuse map is missing from source tree: {diffuse_path}")
+        diffuse_file = (source_dir / diffuse_path).resolve()
+        if source_dir not in diffuse_file.parents or not diffuse_file.is_file():
+            raise RuntimeError(f"pinned diffuse map is missing: {vendor}/{diffuse_path}")
 
         candidates: dict[str, str] = {"diffuse": diffuse_path}
         if vendor.startswith("ambientcg-"):
@@ -132,21 +130,36 @@ def discover_companion_maps(rows: list[dict[str, Any]]) -> None:
             })
         else:
             base = diffuse_path.removesuffix("_diff_2k.jpg")
-            candidates["normal"] = base + "_nor_gl_2k.jpg"
-            candidates["roughness"] = base + "_rough_2k.jpg"
-            candidates["ambient_occlusion"] = base + "_ao_2k.jpg"
-            candidates["packed_arm"] = base + "_arm_2k.jpg"
+            candidates.update({
+                "normal": base + "_nor_gl_2k.jpg",
+                "roughness": base + "_rough_2k.jpg",
+                "ambient_occlusion": base + "_ao_2k.jpg",
+                "packed_arm": base + "_arm_2k.jpg",
+            })
 
         row["maps"] = {
             channel: path
             for channel, path in candidates.items()
-            if path in available
+            if (source_dir / path).is_file()
         }
         if "normal" not in row["maps"]:
-            raise RuntimeError(f"selected material is missing its 2K GL normal map: {material}")
+            raise RuntimeError(
+                f"selected 2K material has no GL normal map: {vendor}/{material}"
+            )
 
 
-def download_map(row: dict[str, Any], channel: str, source_path: str, output: Path) -> dict[str, Any]:
+def download_map(
+    row: dict[str, Any],
+    channel: str,
+    source_path: str,
+    source_root: Path,
+    output: Path,
+) -> dict[str, Any]:
+    source_dir = (source_root / str(row["vendor"])).resolve()
+    source_file = (source_dir / source_path).resolve()
+    if source_dir not in source_file.parents or not source_file.is_file():
+        raise RuntimeError(f"material source file is missing or unsafe: {source_file}")
+
     relative_path = PurePosixPath(source_path)
     destination = output.joinpath(
         "sd-enhanced",
@@ -155,19 +168,21 @@ def download_map(row: dict[str, Any], channel: str, source_path: str, output: Pa
         *relative_path.parts[1:],
     )
     destination.parent.mkdir(parents=True, exist_ok=True)
-    url = (
-        f"https://raw.githubusercontent.com/{row['repository']}/"
-        f"{row['revision']}/{source_path}"
-    )
-    data = request_bytes(url, timeout=60)
+
+    data = source_file.read_bytes()
     if len(data) > MAX_BYTES:
-        raise ValueError(f"map exceeds {MAX_BYTES} bytes: {url}")
-    if len(data) < 1024 or not data.startswith(b"\xff\xd8\xff"):
-        raise ValueError(f"download is not a valid JPEG map: {url}")
+        raise ValueError(f"map exceeds {MAX_BYTES} bytes: {source_file}")
+    if len(data) < 1024 or not data.startswith(b"\\xff\\xd8\\xff"):
+        raise ValueError(f"source is not a valid JPEG map: {source_file}")
+
     digest = hashlib.sha256(data).hexdigest()
     temporary = destination.with_suffix(destination.suffix + ".part")
     temporary.write_bytes(data)
     temporary.replace(destination)
+    url = (
+        f"https://raw.githubusercontent.com/{row['repository']}/"
+        f"{row['revision']}/{source_path}"
+    )
     return {
         "channel": channel,
         "source_path": source_path,
@@ -178,10 +193,12 @@ def download_map(row: dict[str, Any], channel: str, source_path: str, output: Pa
     }
 
 
-def fetch_one(row: dict[str, Any], output: Path) -> dict[str, Any]:
+def fetch_one(row: dict[str, Any], source_root: Path, output: Path) -> dict[str, Any]:
     downloaded: dict[str, dict[str, Any]] = {}
     for channel, source_path in row["maps"].items():
-        downloaded[channel] = download_map(row, channel, source_path, output)
+        downloaded[channel] = download_map(
+            row, channel, source_path, source_root, output
+        )
     result = dict(row)
     result["downloaded_maps"] = downloaded
     result["bytes"] = sum(int(item["bytes"]) for item in downloaded.values())
@@ -195,6 +212,12 @@ def main() -> int:
     parser.add_argument("--output", type=Path)
     parser.add_argument("--validate-only", action="store_true")
     parser.add_argument("--validate-source-maps", action="store_true")
+    parser.add_argument(
+        "--source-root",
+        type=Path,
+        default=Path(__file__).resolve().parents[1] / "assets" / "vendor",
+        help="Root containing the pinned material submodules (default: assets/vendor)",
+    )
     args = parser.parse_args()
 
     rows = load_manifest(args.manifest)
@@ -203,7 +226,7 @@ def main() -> int:
         return 0
 
     if args.validate_source_maps:
-        discover_companion_maps(rows)
+        discover_companion_maps(rows, args.source_root)
         channel_counts: dict[str, int] = {}
         total_maps = 0
         for row in rows:
@@ -216,14 +239,14 @@ def main() -> int:
     if args.output is None:
         parser.error("--output is required unless --validate-only or --validate-source-maps is used")
 
-    print("Resolving normal, roughness, AO, metalness and packed ARM maps from pinned source trees…")
-    discover_companion_maps(rows)
+    print("Resolving and validating PBR channels from pinned local source repositories…")
+    discover_companion_maps(rows, args.source_root)
     args.output.mkdir(parents=True, exist_ok=True)
 
     results: list[dict[str, Any]] = []
     failures: list[str] = []
     with ThreadPoolExecutor(max_workers=8) as pool:
-        futures = {pool.submit(fetch_one, row, args.output): row for row in rows}
+        futures = {pool.submit(fetch_one, row, args.source_root, args.output): row for row in rows}
         for future in as_completed(futures):
             try:
                 result = future.result()
