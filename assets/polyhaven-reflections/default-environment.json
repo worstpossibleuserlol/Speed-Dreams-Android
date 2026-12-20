@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "provider": "Poly Haven",
+  "asset_id": "sunset_jhbcentral",
+  "asset_name": "Joburg Central Sunset",
+  "role": "default_environment_reflection_fallback",
+  "license": "CC0-1.0",
+  "source": "https://polyhaven.com/a/sunset_jhbcentral",
+  "metadata_api": "https://api.polyhaven.com/files/sunset_jhbcentral",
+  "channel": "tonemapped",
+  "format": "jpg",
+  "download_url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/sunset_jhbcentral.jpg",
+  "size_bytes": 31418988,
+  "md5": "4843bff2861e9c04185402da8ba0c97a",
+  "target": "data/textures/env-polyhaven.jpg",
+  "notes": [
+    "This is a tone-mapped environment panorama for the existing SSG reflection texture unit.",
+    "It is used only as a fallback where a track does not provide its own environment map.",
+    "The full 16K HDR/EXR masters remain in the optional high-resolution source pack."
+  ]
+}
