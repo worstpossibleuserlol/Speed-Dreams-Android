@@ -1,0 +1,55 @@
+name: Photorealism Regression Tests
+
+on:
+  push:
+    branches:
+      - graphics/photorealism-expansion-2000
+  pull_request:
+    branches:
+      - graphics/photorealism-expansion-2000
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: photorealism-regression-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regression:
+    name: Fast physics, renderer-helper and crash-guard tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository without optional asset submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Validate the 1,000-item expansion catalogue
+        run: |
+          python3 -m py_compile tools/validate_photorealism_expansion.py
+          python3 tools/validate_photorealism_expansion.py docs/PHOTOREALISM_EXPANSION_1000.md
+
+      - name: Run Python packaging and source-safety tests
+        run: |
+          python3 -m py_compile             tools/install_speed_dreams_content.py             android/package-game-data-obb.py             android/patch-engine.py
+          python3 -m unittest discover -s android/tests -p 'test_*.py' -v
+
+      - name: Compile and run standalone C++ regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          for source in             android/tests/weather_surface_test.cpp             android/tests/windshield_effects_test.cpp             android/tests/tire_spray_test.cpp             android/tests/tire_mark_test.cpp             android/tests/brake_glow_test.cpp             android/tests/brake_fade_test.cpp
+          do
+            name="$(basename "${source%.cpp}")"
+            g++ -std=c++11 -Wall -Wextra -Werror "$source" -o "/tmp/$name"
+            "/tmp/$name"
+            echo "PASS: $name"
+          done
