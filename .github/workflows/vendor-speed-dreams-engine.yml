@@ -1,0 +1,65 @@
+name: Vendor pinned Speed Dreams engine source
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/vendor-speed-dreams-engine.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  vendor-engine:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out Android project
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Fetch pinned upstream engine
+        shell: bash
+        env:
+          ENGINE_REV: 9a702d031fb09f946865fdcf077e9c2c4886647e
+        run: |
+          set -euo pipefail
+          upstream="$RUNNER_TEMP/speed-dreams-code"
+          git clone --quiet --single-branch --branch stereo3d \
+            https://github.com/Sparky-OS/speed-dreams-code.git "$upstream"
+          if ! git -C "$upstream" cat-file -e "${ENGINE_REV}^{commit}" 2>/dev/null; then
+            git -C "$upstream" fetch --quiet origin "$ENGINE_REV"
+          fi
+          git -C "$upstream" checkout --quiet --detach "$ENGINE_REV"
+
+      - name: Vendor engine files without upstream submodule contents
+        shell: bash
+        env:
+          ENGINE_REV: 9a702d031fb09f946865fdcf077e9c2c4886647e
+        run: |
+          set -euo pipefail
+          upstream="$RUNNER_TEMP/speed-dreams-code"
+          destination="engine/speed-dreams-code"
+          rm -rf "$destination"
+          mkdir -p "$destination"
+          git -C "$upstream" archive --format=tar "$ENGINE_REV" | tar -xf - -C "$destination"
+          test -f "$destination/CMakeLists.txt"
+          test -f "$destination/LICENSE"
+          test -f "$destination/src/CMakeLists.txt" || test -d "$destination/src"
+
+      - name: Commit engine source to main
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add engine/speed-dreams-code
+          if git diff --cached --quiet; then
+            echo "Pinned engine source is already up to date."
+            exit 0
+          fi
+          git commit -m "Vendor Speed Dreams engine source at 9a702d0"
+          git push origin HEAD:main
