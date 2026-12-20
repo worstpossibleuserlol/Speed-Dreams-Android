@@ -391,35 +391,6 @@ def main() -> int:
     )
     staged[path] = text
 
-    # Produce libmain.so for SDLActivity instead of an Android console executable.
-    path = engine / "src/main/CMakeLists.txt"
-    text = path.read_text(encoding="utf-8")
-    old_entry = "SD_ADD_EXECUTABLE(${_TARGET_NAME} ${_SOURCES})"
-    if old_entry not in text:
-        candidates = [
-            line.strip() for line in text.splitlines()
-            if "SD_ADD_EXECUTABLE(" in line and "_TARGET_NAME" in line
-        ]
-        if len(candidates) != 1:
-            raise RuntimeError(
-                f"Expected one Speed Dreams executable declaration in {path}; found {candidates!r}"
-            )
-        old_entry = candidates[0]
-    text = replace_exact(
-        path,
-        text,
-        old_entry,
-        "IF(ANDROID)\n"
-        "    ADD_LIBRARY(${_TARGET_NAME} SHARED ${_SOURCES})\n"
-        "    SET_TARGET_PROPERTIES(${_TARGET_NAME} PROPERTIES\n"
-        "        OUTPUT_NAME main\n"
-        "        LIBRARY_OUTPUT_DIRECTORY \"${CMAKE_BINARY_DIR}/lib\")\n"
-        "ELSE()\n"
-        "    SD_ADD_EXECUTABLE(${_TARGET_NAME} ${_SOURCES})\n"
-        "ENDIF()",
-    )
-    staged[path] = text
-
     # Add GL4ES setup and request a GLES 2.0 context from SDL.
     path = engine / "src/libs/tgfclient/guiscreen.cpp"
     text = path.read_text(encoding="utf-8")
@@ -514,45 +485,6 @@ def main() -> int:
         "    else\n    {\n        SDL_GL_MakeCurrent(GfuiWindow,GLContext);\n#if defined(__ANDROID__)\n"
         "        GfScrInitGL4ES();\n#endif\n"
         "    }\n    return true;\n}",
-    )
-    staged[path] = text
-
-    # Android's SDLActivity loads libmain.so and resolves the C SDL_main symbol.
-    path = engine / "cmake/macros.cmake"
-    text = path.read_text(encoding="utf-8")
-    text = replace_exact(
-        path,
-        text,
-        "  # Standard ADD_EXECUTABLE command.\n"
-        "  ADD_EXECUTABLE(${TARGET_NAME} ${ARGN})\n\n"
-        "  # Change target location (for running in build-tree without installing).\n"
-        "  SET(_TGT_DIR \"${CMAKE_BINARY_DIR}/${SD_BINDIR}\")",
-        "  # Android loads the game through SDLActivity from libmain.so.\n"
-        "  IF(ANDROID)\n"
-        "    ADD_LIBRARY(${TARGET_NAME} SHARED ${ARGN})\n"
-        "    SET_TARGET_PROPERTIES(${TARGET_NAME} PROPERTIES OUTPUT_NAME main)\n"
-        "  ELSE()\n"
-        "    ADD_EXECUTABLE(${TARGET_NAME} ${ARGN})\n"
-        "  ENDIF()\n\n"
-        "  # Change target location (for running in build-tree without installing).\n"
-        "  SET(_TGT_DIR \"${CMAKE_BINARY_DIR}/${SD_BINDIR}\")\n"
-        "  IF(ANDROID)\n"
-        "    SET_TARGET_PROPERTIES(${TARGET_NAME} PROPERTIES LIBRARY_OUTPUT_DIRECTORY \"${_TGT_DIR}\")\n"
-        "  ENDIF()",
-    )
-    staged[path] = text
-
-    path = engine / "src/main/main.cpp"
-    text = path.read_text(encoding="utf-8")
-    text = replace_exact(
-        path,
-        text,
-        "int\nmain(int argc, char *argv[])",
-        "#if defined(__ANDROID__)\n"
-        'extern "C" __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])\n'
-        "#else\n"
-        "int\nmain(int argc, char *argv[])\n"
-        "#endif",
     )
     staged[path] = text
 
@@ -687,7 +619,9 @@ bool grssgLoaderOptions::textureMapping() const"""
         "SD_ADD_EXECUTABLE(${_TARGET_NAME} ${_SOURCES})",
         "IF(ANDROID)\n"
         "    ADD_LIBRARY(${_TARGET_NAME} SHARED ${_SOURCES})\n"
-        "    SET_TARGET_PROPERTIES(${_TARGET_NAME} PROPERTIES OUTPUT_NAME main)\n"
+        "    SET_TARGET_PROPERTIES(${_TARGET_NAME} PROPERTIES\n"
+        "        OUTPUT_NAME main\n"
+        "        LIBRARY_OUTPUT_DIRECTORY \"${CMAKE_BINARY_DIR}/lib\")\n"
         "    TARGET_COMPILE_DEFINITIONS(${_TARGET_NAME} PRIVATE main=SDL_main)\n"
         "    TARGET_LINK_OPTIONS(${_TARGET_NAME} PRIVATE \"-Wl,-u,JNI_OnLoad\")\n"
         "ELSE()\n"
