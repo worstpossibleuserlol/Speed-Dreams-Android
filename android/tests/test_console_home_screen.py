@@ -12,10 +12,11 @@ class ConsoleHomeScreenTests(unittest.TestCase):
         cls.bootstrap = (APP / "java/org/speed_dreams/android/BootstrapActivity.java").read_text(encoding="utf-8")
         cls.manifest = (APP / "AndroidManifest.xml").read_text(encoding="utf-8")
 
-    def test_installer_hands_off_to_console_home_before_sdl(self):
-        self.assertIn("new Intent(this, ConsoleHomeActivity.class)", self.bootstrap)
-        self.assertIn('android:name="org.speed_dreams.android.ConsoleHomeActivity"', self.manifest)
-        self.assertIn("new Intent(this, SpeedDreamsActivity.class)", self.home)
+    def test_installer_hands_off_to_festival_hub_before_sdl(self):
+        hub = (APP / "java/org/speed_dreams/android/FestivalHubActivity.java").read_text(encoding="utf-8")
+        self.assertIn("new Intent(this, FestivalHubActivity.class)", self.bootstrap)
+        self.assertIn('android:name="org.speed_dreams.android.FestivalHubActivity"', self.manifest)
+        self.assertIn("new Intent(this, SpeedDreamsActivity.class)", hub)
 
     def test_home_screen_has_real_working_entry_and_interface_options(self):
         for label in ("START DRIVING", "OPTIONS", "CONTROLS", "DYNAMIC WEATHER",
