@@ -23,7 +23,7 @@ class MaterialDownloaderTests(unittest.TestCase):
             source_path = "mud_forest/2k/mud_forest_diff_2k.jpg"
             source = source_root / vendor / source_path
             source.parent.mkdir(parents=True)
-            payload = b"\\xff\\xd8\\xff" + b"fixture-jpeg-data" * 128
+            payload = b"\xff\xd8\xff" + b"fixture-jpeg-data" * 128
             source.write_bytes(payload)
 
             row = {
