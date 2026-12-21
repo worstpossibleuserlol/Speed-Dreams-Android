@@ -353,11 +353,13 @@ public final class ConsoleHomeActivity extends Activity {
         File data = new File(getFilesDir(), "speed-dreams-data");
         File cars = new File(data, "cars");
         File tracks = new File(data, "tracks");
+        boolean carsReady = new File(data, "cars").isDirectory();
+        boolean tracksReady = new File(data, "tracks").isDirectory();
         int vehicleCount = countChildDirectories(cars);
         int trackCount = countChildDirectories(tracks);
 
-        card.addView(statusLine("VEHICLE LIBRARY", cars.isDirectory()));
-        card.addView(statusLine("TRACK LIBRARY", tracks.isDirectory()));
+        card.addView(statusLine("VEHICLE LIBRARY", carsReady));
+        card.addView(statusLine("TRACK LIBRARY", tracksReady));
 
         TextView inventory = text(
             vehicleCount + " VEHICLES     " + trackCount + " LOCATIONS",
