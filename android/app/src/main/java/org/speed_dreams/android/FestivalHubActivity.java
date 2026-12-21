@@ -1161,7 +1161,7 @@ public final class FestivalHubActivity extends Activity {
             float x = 0.0f, y = 0.0f, heading = 0.0f;
             float distance = 0.0f;
             boolean first = true;
-            float[] straightLengths = {700.0f, 450.0f, 700.0f, 450.0f};
+            float[] straightLengths = {700.44255f, 450.0f, 700.44255f, 450.0f};
             for (int section = 0; section < 8; section++) {
                 if ((section & 1) == 0) {
                     float length = straightLengths[section / 2];
