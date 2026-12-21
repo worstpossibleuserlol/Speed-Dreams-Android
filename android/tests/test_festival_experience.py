@@ -114,7 +114,7 @@ class FestivalExperienceTests(unittest.TestCase):
         self.assertIn("setReaction(2)", self.hub)
         self.assertIn("setReaction(3)", self.hub)
         self.assertIn("No contact, injury, takedown", self.hub)
-        self.assertIn("no synthetic AI voice", self.hub.lower())
+        self.assertIn("no synthetic ai voice", self.hub.lower())
 
     def test_old_free_roam_limitation_is_preserved(self):
         self.assertIn("FREE-ROAM WORLD STREAMING: NOT YET AVAILABLE", self.hub)
