@@ -13,6 +13,7 @@ import android.graphics.Shader;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.net.Uri;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -20,6 +21,7 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -517,7 +519,7 @@ public final class FestivalHubActivity extends Activity {
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 for (int col = 0; col < 2 && start + col < cars.size(); col++) {
                     String car = cars.get(start + col);
-                    LinearLayout tile = selectionTile(
+                    LinearLayout tile = vehicleCard(
                         String.format("%03d", start + col + 1), car,
                         car.equals(selected) ? "REMEMBERED SHORTCUT" : "INSTALLED MODEL",
                         () -> selectCar(car));
@@ -755,6 +757,122 @@ public final class FestivalHubActivity extends Activity {
         });
         tile.setOnClickListener(view -> action.run());
         return tile;
+    }
+
+
+    /** Show the model's actual engine preview image when the installed pack includes one. */
+    private LinearLayout vehicleCard(String number, String car, String detail, Runnable action) {
+        LinearLayout card = cardColumn();
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(10), dp(8), dp(12), dp(8));
+
+        FrameLayout media = new FrameLayout(this);
+        media.setBackground(shape(0xff10202c, 0xff334b5c, dp(1), dp(9)));
+        LinearLayout.LayoutParams mediaParams = new LinearLayout.LayoutParams(dp(120), dp(70));
+        mediaParams.rightMargin = dp(12);
+        card.addView(media, mediaParams);
+
+        File preview = new File(new File(carsDirectory, car), car + "-preview.jpg");
+        if (preview.isFile() && preview.length() > 0) {
+            ImageView image = new ImageView(this);
+            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            image.setAdjustViewBounds(true);
+            image.setContentDescription(car + " installed vehicle preview");
+            image.setImageURI(Uri.fromFile(preview));
+            media.addView(image, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        } else {
+            media.addView(new VehiclePlaceholderView(), new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        }
+
+        LinearLayout labels = new LinearLayout(this);
+        labels.setOrientation(LinearLayout.VERTICAL);
+        labels.setGravity(Gravity.CENTER_VERTICAL);
+        labels.addView(text(number + "  /  MODEL", 7, COLOR_ACCENT, true));
+        TextView name = text(car, 13, COLOR_TEXT, true);
+        name.setMaxLines(2);
+        labels.addView(name);
+        TextView state = text(detail, 7, COLOR_AQUA, true);
+        state.setLetterSpacing(0.06f);
+        LinearLayout.LayoutParams stateParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        stateParams.topMargin = dp(4);
+        labels.addView(state, stateParams);
+        card.addView(labels, new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.MATCH_PARENT, 1.0f));
+
+        card.setFocusable(true);
+        card.setOnFocusChangeListener((view, focused) -> {
+            view.animate().scaleX(focused ? 1.025f : 1.0f)
+                .scaleY(focused ? 1.025f : 1.0f).setDuration(110L).start();
+            view.setElevation(focused ? dp(7) : dp(1));
+            view.setBackground(shape(focused ? 0xff203d50 : COLOR_PANEL,
+                focused ? COLOR_AQUA : COLOR_PANEL_EDGE, focused ? dp(2) : dp(1), dp(14)));
+        });
+        card.setOnClickListener(view -> action.run());
+        return card;
+    }
+
+    /** Small original fallback only; it is never presented as an installed car model. */
+    private final class VehiclePlaceholderView extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        VehiclePlaceholderView() {
+            super(FestivalHubActivity.this);
+            setContentDescription("Preview image not supplied by this vehicle package");
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float width = getWidth();
+            float height = getHeight();
+            if (width <= 0 || height <= 0) return;
+            float scale = Math.min(width / 150.0f, height / 76.0f);
+            canvas.save();
+            canvas.translate((width - 150.0f * scale) / 2.0f,
+                (height - 76.0f * scale) / 2.0f);
+            canvas.scale(scale, scale);
+            paint.setColor(0xff050b10);
+            canvas.drawOval(new RectF(14, 50, 138, 69), paint);
+            Path body = new Path();
+            body.moveTo(9, 49);
+            body.lineTo(18, 36);
+            body.lineTo(40, 29);
+            body.lineTo(55, 14);
+            body.quadTo(64, 8, 82, 10);
+            body.lineTo(105, 15);
+            body.lineTo(124, 32);
+            body.lineTo(142, 39);
+            body.lineTo(146, 49);
+            body.close();
+            paint.setShader(new LinearGradient(10, 12, 145, 52,
+                0xffc6d2da, 0xff60798b, Shader.TileMode.CLAMP));
+            canvas.drawPath(body, paint);
+            paint.setShader(null);
+            paint.setColor(0xff132838);
+            Path glass = new Path();
+            glass.moveTo(52, 17);
+            glass.lineTo(62, 12);
+            glass.lineTo(80, 14);
+            glass.lineTo(96, 18);
+            glass.lineTo(108, 31);
+            glass.lineTo(41, 31);
+            glass.close();
+            canvas.drawPath(glass, paint);
+            paint.setColor(0xff070c10);
+            canvas.drawCircle(39, 51, 11, paint);
+            canvas.drawCircle(116, 51, 11, paint);
+            paint.setColor(0xff8eacbf);
+            canvas.drawCircle(39, 51, 5, paint);
+            canvas.drawCircle(116, 51, 5, paint);
+            paint.setColor(0xffe8f2f7);
+            canvas.drawRoundRect(new RectF(129, 39, 143, 44), 2, 2, paint);
+            canvas.restore();
+        }
     }
 
     private View infoCard(String title, String body) {
