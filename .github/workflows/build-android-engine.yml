@@ -10,6 +10,7 @@ on:
     paths:
       - .github/workflows/build-android-engine.yml
       - android/**
+      - tools/generate_festival_island.py
       - docs/ENGINE_SOURCE.md
       - engine/speed-dreams-code/**
       - vcpkg.json
@@ -83,7 +84,8 @@ jobs:
 
       - name: Test content installer and wet-surface model
         run: |
-          python3 -m py_compile tools/install_speed_dreams_content.py android/package-game-data-obb.py
+          python3 -m py_compile tools/install_speed_dreams_content.py tools/generate_festival_island.py android/package-game-data-obb.py
+          python3 tools/generate_festival_island.py --data-root . --validate-only
           python3 tools/validate_photorealism_expansion.py docs/PHOTOREALISM_EXPANSION_1000.md
           python3 -m unittest discover -s android/tests -p 'test_*.py' -v
           g++ -std=c++11 -Wall -Wextra -Werror \
@@ -232,6 +234,15 @@ jobs:
                            if name.startswith(prefix) and not name.endswith("/")]
                   assert found, f"No files found under {prefix}"
                   print(f"Verified {category}: {len(found)} files")
+              island_prefix = "speed-dreams-data/tracks/road/festival-island/"
+              island_files = (
+                  "festival-island.xml", "track.ac", "festival-island.png",
+                  "grass.jpg", "rock.jpg", "sand.jpg", "asphalt.jpg",
+              )
+              for filename in island_files:
+                  target = island_prefix + filename
+                  assert target in names, f"Missing generated terrain asset: {target}"
+              print("Verified Festival Island descriptor, 3D terrain mesh, elevation preview, road and surface maps.")
           print(f"Verified ZIP64 game-data expansion: {path.stat().st_size} bytes")
           print("Verified 200 CC0 materials plus cars and tracks in expansion.")
           PY
