@@ -40,6 +40,8 @@ class FestivalHubTests(unittest.TestCase):
         self.assertIn('id + ".xml"', self.hub)
         self.assertIn("VERIFIED INSTALLED VEHICLE MODELS", self.hub)
         self.assertIn("A remembered shortcut does not replace the simulator", self.hub)
+        self.assertIn('car + "-preview.jpg"', self.hub)
+        self.assertIn("new VehiclePlaceholderView()", self.hub)
 
     def test_dealer_stock_is_unique_bounded_and_persisted_for_one_hour(self):
         self.assertIn("DEALER_REFRESH_MS = 60L * 60L * 1000L", self.hub)
