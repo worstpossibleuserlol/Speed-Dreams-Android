@@ -225,8 +225,13 @@ jobs:
                   "speed-dreams-data/textures/sd-enhanced/MANIFEST.json"))
               assert manifest["count"] == 200, manifest.get("count")
               assert len(manifest["materials"]) == 200
-              assert "speed-dreams-data/cars" in archive.namelist()
-              assert "speed-dreams-data/tracks" in archive.namelist()
+              names = archive.namelist()
+              for category in ("cars", "tracks"):
+                  prefix = f"speed-dreams-data/{category}/"
+                  found = [name for name in names
+                           if name.startswith(prefix) and not name.endswith("/")]
+                  assert found, f"No files found under {prefix}"
+                  print(f"Verified {category}: {len(found)} files")
           print(f"Verified ZIP64 game-data expansion: {path.stat().st_size} bytes")
           print("Verified 200 CC0 materials plus cars and tracks in expansion.")
           PY
