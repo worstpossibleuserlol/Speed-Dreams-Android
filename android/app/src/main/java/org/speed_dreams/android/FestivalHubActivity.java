@@ -1342,6 +1342,4 @@ public final class FestivalHubActivity extends Activity {
             return true;
         }
     }
-
-    }
 }
