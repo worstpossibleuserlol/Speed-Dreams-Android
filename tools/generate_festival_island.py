@@ -22,11 +22,11 @@ TRACK_STEP = 5.0
 CURVE_RADIUS = 350.0
 CURVE_ARC = math.pi / 2.0
 SEGMENTS = (
-    ("coastal-straight", "str", 700.0),
+    ("coastal-straight", "str", 700.44255),
     ("north-east-bend", "lft", CURVE_RADIUS, CURVE_ARC),
     ("highland-straight", "str", 450.0),
     ("north-west-bend", "lft", CURVE_RADIUS, CURVE_ARC),
-    ("ridge-straight", "str", 700.0),
+    ("ridge-straight", "str", 700.44255),
     ("south-west-bend", "lft", CURVE_RADIUS, CURVE_ARC),
     ("forest-straight", "str", 450.0),
     ("south-east-bend", "lft", CURVE_RADIUS, CURVE_ARC),
