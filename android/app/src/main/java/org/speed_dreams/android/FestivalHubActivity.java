@@ -19,6 +19,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -36,8 +37,8 @@ import java.util.Random;
  *
  * This screen only advertises content that is actually installed. The selected
  * track/car is a remembered shortcut; the current Speed Dreams setup UI still
- * owns final race selection. The open-world map is deliberately a preview until
- * a traversable world and its streaming/runtime systems exist.
+ * owns final race selection. The generated island is a real relief-mesh track
+ * with an elevated road profile; unrestricted free-roam streaming is still separate.
  */
 public final class FestivalHubActivity extends Activity {
     private static final String PREFS = "speed_dreams_festival";
@@ -79,7 +80,9 @@ public final class FestivalHubActivity extends Activity {
         );
         preferences = getSharedPreferences(PREFS, MODE_PRIVATE);
         File data = new File(getFilesDir(), "speed-dreams-data");
-        carsDirectory = new File(data, "cars");
+        // Speed Dreams registers car models from cars/models and tracks from
+        // tracks/<category>/<track>, not from the category/root folders.
+        carsDirectory = new File(data, "cars/models");
         tracksDirectory = new File(data, "tracks");
         render("HOME");
     }
@@ -159,25 +162,32 @@ public final class FestivalHubActivity extends Activity {
 
         LinearLayout brand = new LinearLayout(this);
         brand.setOrientation(LinearLayout.VERTICAL);
-        brand.setPadding(dp(10), 0, dp(14), 0);
-        brand.addView(text("SPEED DREAMS", 13, COLOR_TEXT, true));
+        brand.setPadding(dp(10), 0, dp(12), 0);
+        brand.addView(text("SPEED DREAMS", 12, COLOR_TEXT, true));
         TextView subtitle = text("FESTIVAL EDITION  /  ANDROID", 7, COLOR_MUTED, true);
         subtitle.setLetterSpacing(0.13f);
         brand.addView(subtitle);
         header.addView(brand);
 
-        View spacer = new View(this);
-        header.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1.0f));
-
-        String[] tabs = {"HOME", "ARCADE", "SANDBOX", "GARAGE", "DEALERS", "MAP"};
-        for (String tab : tabs) {
+        HorizontalScrollView navigation = new HorizontalScrollView(this);
+        navigation.setHorizontalScrollBarEnabled(false);
+        navigation.setFillViewport(false);
+        LinearLayout tabs = new LinearLayout(this);
+        tabs.setGravity(Gravity.CENTER_VERTICAL);
+        tabs.setOrientation(LinearLayout.HORIZONTAL);
+        String[] names = {"HOME", "ARCADE", "SANDBOX", "GARAGE", "DEALERS", "MAP"};
+        for (String tab : names) {
             Button button = navButton(tab, tab.equals(currentPage));
             button.setOnClickListener(view -> render(tab));
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(34));
+                dp(72), dp(36));
             params.leftMargin = dp(4);
-            header.addView(button, params);
+            tabs.addView(button, params);
         }
+        navigation.addView(tabs, new HorizontalScrollView.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        header.addView(navigation, new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.MATCH_PARENT, 1.0f));
         return header;
     }
 
@@ -253,9 +263,9 @@ public final class FestivalHubActivity extends Activity {
         LinearLayout.LayoutParams sandboxParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f);
         sandboxParams.topMargin = dp(10);
-        side.addView(modeCard("02  /  SANDBOX", "ISLAND WORLD PREVIEW",
-            "Explore the original festival map concept.", "VIEW WORLD",
-            () -> render("SANDBOX")), sandboxParams);
+        side.addView(modeCard("02  /  TERRAIN", "COAST + HIGHLANDS",
+            "A real 3D relief island and a 4.5 km elevation circuit.", "VIEW TERRAIN",
+            () -> render("MAP")), sandboxParams);
 
         LinearLayout footer = new LinearLayout(this);
         footer.setOrientation(LinearLayout.HORIZONTAL);
@@ -264,8 +274,8 @@ public final class FestivalHubActivity extends Activity {
         footerParams.topMargin = dp(10);
         layout.addView(footer, footerParams);
 
-        int carCount = listDirectories(carsDirectory).size();
-        int trackCount = listDirectories(tracksDirectory).size();
+        int carCount = listInstalledCars().size();
+        int trackCount = listInstalledTracks().size();
         footer.addView(statCard("GARAGE", carCount + " INSTALLED CARS",
             "521-CAR ROSTER: NOT COMPLETE", () -> render("GARAGE")),
             new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
@@ -336,11 +346,12 @@ public final class FestivalHubActivity extends Activity {
         TextView note = text("  /  CIRCUIT SESSIONS", 10, COLOR_AQUA, true);
         heading.addView(note);
         page.addView(heading);
-        List<String> tracks = listDirectories(tracksDirectory);
+
+        List<String> tracks = listInstalledTracks();
         int selectable = Math.min(ARCADE_TRACK_LIMIT, tracks.size());
         TextView summary = text(
-            selectable + " of 32 arcade track slots are backed by installed track folders. " +
-            "Select a track, then confirm the final race setup in Speed Dreams.",
+            selectable + " verified track packages are available (32 shown at once). " +
+            "The Festival Island circuit includes real height changes and a generated 3D landscape.",
             10, COLOR_MUTED, false);
         LinearLayout.LayoutParams summaryParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -358,8 +369,8 @@ public final class FestivalHubActivity extends Activity {
         scroll.addView(list);
 
         if (tracks.isEmpty()) {
-            list.addView(infoCard("NO TRACK DATA INSTALLED",
-                "Install the verified expansion package before entering an arcade session."));
+            list.addView(infoCard("NO VALID TRACK PACKAGES",
+                "A track is listed only when its XML descriptor and 3D model are both installed."));
             return page;
         }
         for (int start = 0; start < selectable; start += 2) {
@@ -367,16 +378,17 @@ public final class FestivalHubActivity extends Activity {
             row.setOrientation(LinearLayout.HORIZONTAL);
             for (int column = 0; column < 2 && start + column < selectable; column++) {
                 String track = tracks.get(start + column);
+                boolean island = "road/festival-island".equals(track);
                 LinearLayout tile = selectionTile(String.format("%02d", start + column + 1),
-                    track, "CIRCUIT  /  INSTALLED",
+                    track, island ? "3D RELIEF  /  ELEVATION ROUTE" : "3D TRACK  /  INSTALLED",
                     () -> selectTrack(track));
                 LinearLayout.LayoutParams tileParams = new LinearLayout.LayoutParams(
-                    0, dp(63), 1.0f);
+                    0, dp(68), 1.0f);
                 if (column == 1) tileParams.leftMargin = dp(8);
                 row.addView(tile, tileParams);
             }
             LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(63));
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(68));
             rowParams.bottomMargin = dp(7);
             list.addView(row, rowParams);
         }
@@ -388,7 +400,7 @@ public final class FestivalHubActivity extends Activity {
         page.addView(selection, selectionParams);
         Button launch = primaryButton("OPEN SIMULATOR SETUP");
         launch.setOnClickListener(view -> launchSimulator(
-            "Arcade shortcut saved. Confirm your vehicle and track in the simulator setup."));
+            "The selected circuit is a shortcut only. Confirm the active car and track in Speed Dreams."));
         LinearLayout.LayoutParams launchParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(42));
         launchParams.topMargin = dp(8);
@@ -398,7 +410,7 @@ public final class FestivalHubActivity extends Activity {
 
     private void selectTrack(String track) {
         preferences.edit().putString(PREF_SELECTED_TRACK, track).apply();
-        Toast.makeText(this, "Arcade track remembered: " + track,
+        Toast.makeText(this, "Circuit shortcut saved: " + track,
             Toast.LENGTH_SHORT).show();
         render("ARCADE");
     }
@@ -406,8 +418,8 @@ public final class FestivalHubActivity extends Activity {
     private View buildSandboxPage() {
         LinearLayout page = pageColumn();
         page.addView(text("SANDBOX", 27, COLOR_TEXT, true));
-        TextView subtitle = text("THE ISLAND  /  OPEN-ROAD CONCEPT", 9, COLOR_AQUA, true);
-        subtitle.setLetterSpacing(0.13f);
+        TextView subtitle = text("THE ISLAND  /  COASTAL RELIEF + HIGHLANDS", 9, COLOR_AQUA, true);
+        subtitle.setLetterSpacing(0.10f);
         page.addView(subtitle);
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.HORIZONTAL);
@@ -430,49 +442,58 @@ public final class FestivalHubActivity extends Activity {
         detailsParams.leftMargin = dp(10);
         body.addView(details, detailsParams);
         details.addView(text("WORLD STATUS", 8, COLOR_AQUA, true));
-        details.addView(text("MAP PREVIEW ONLY", 18, COLOR_TEXT, true));
+        details.addView(text("3D RELIEF INSTALLED", 17, COLOR_TEXT, true));
         TextView status = text(
-            "The island shown here is original concept artwork. A drivable open world, " +
-            "terrain streaming, traffic, activities and sandbox vehicle physics are not " +
-            "implemented in this build.",
+            "Festival Island now contains a textured heightfield, coastal shelves, mountain ridges, " +
+            "forest and rock scatter, plus a 4.5 km road with a matching non-flat physics profile. " +
+            "Free-roam streaming and traffic are not part of this build yet.",
             10, COLOR_MUTED, false);
         LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         statusParams.topMargin = dp(7);
         details.addView(status, statusParams);
-        details.addView(text("PLANNED ACTIVITY TYPES", 8, COLOR_AQUA, true));
-        String[] activities = {
-            "SCENIC ROUTES", "TIME TRIAL GATES", "SPEED CAMERAS",
-            "DRIFT ZONES", "SPRINT EVENTS", "DISCOVERY POINTS"
+        details.addView(text("LANDSCAPE FEATURES", 8, COLOR_AQUA, true));
+        String[] features = {
+            "MOUNTAIN RIDGES", "COASTAL SHORELINE", "FOREST STANDS",
+            "ROCK FIELDS", "ELEVATED ASPHALT LOOP"
         };
-        for (String activity : activities) {
-            TextView item = text("•  " + activity, 9, COLOR_TEXT, true);
+        for (String feature : features) {
+            TextView item = text("•  " + feature, 9, COLOR_TEXT, true);
             LinearLayout.LayoutParams itemParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             itemParams.topMargin = dp(5);
             details.addView(item, itemParams);
         }
-        TextView unavailable = text("OPEN-WORLD DRIVING: NOT YET AVAILABLE",
+        Button drive = primaryButton("DRIVE THE ISLAND CIRCUIT");
+        drive.setOnClickListener(view -> {
+            preferences.edit().putString(PREF_SELECTED_TRACK, "road/festival-island").apply();
+            launchSimulator("Festival Island shortcut saved. Confirm it in the simulator track selector.");
+        });
+        LinearLayout.LayoutParams driveParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(40));
+        driveParams.topMargin = dp(12);
+        details.addView(drive, driveParams);
+        TextView unavailable = text("FREE-ROAM WORLD STREAMING: NOT YET AVAILABLE",
             8, COLOR_ACCENT, true);
-        unavailable.setLetterSpacing(0.05f);
+        unavailable.setLetterSpacing(0.04f);
         LinearLayout.LayoutParams unavailableParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        unavailableParams.topMargin = dp(12);
+        unavailableParams.topMargin = dp(10);
         details.addView(unavailable, unavailableParams);
         return page;
     }
 
     private View buildGaragePage() {
         LinearLayout page = pageColumn();
-        List<String> cars = listDirectories(carsDirectory);
+        List<String> cars = listInstalledCars();
         page.addView(text("GARAGE", 27, COLOR_TEXT, true));
-        TextView status = text(cars.size() + " INSTALLED VEHICLE PACKAGES  /  521 TARGET ROSTER",
+        TextView status = text(cars.size() + " VERIFIED INSTALLED VEHICLE MODELS  /  521 TARGET ROSTER",
             9, COLOR_AQUA, true);
-        status.setLetterSpacing(0.08f);
+        status.setLetterSpacing(0.06f);
         page.addView(status);
         TextView detail = text(
-            "Only installed models are listed as available. The remaining roster slots do not " +
-            "have verified vehicle assets yet. Final driver-car assignment still happens in the simulator setup.",
+            "The list is read from cars/models and filtered to real model XML packages. " +
+            "A remembered shortcut does not replace the simulator's active driver assignment.",
             9, COLOR_MUTED, false);
         LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -488,7 +509,7 @@ public final class FestivalHubActivity extends Activity {
         list.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(list);
         if (cars.isEmpty()) {
-            list.addView(infoCard("GARAGE EMPTY", "No installed vehicle directories were found."));
+            list.addView(infoCard("GARAGE EMPTY", "No valid cars/models/<model>/<model>.xml packages were found."));
         } else {
             String selected = preferences.getString(PREF_SELECTED_CAR, "");
             for (int start = 0; start < cars.size(); start += 2) {
@@ -498,20 +519,20 @@ public final class FestivalHubActivity extends Activity {
                     String car = cars.get(start + col);
                     LinearLayout tile = selectionTile(
                         String.format("%03d", start + col + 1), car,
-                        car.equals(selected) ? "REMEMBERED SELECTION" : "INSTALLED VEHICLE",
+                        car.equals(selected) ? "REMEMBERED SHORTCUT" : "INSTALLED MODEL",
                         () -> selectCar(car));
                     LinearLayout.LayoutParams tileParams = new LinearLayout.LayoutParams(
-                        0, dp(62), 1.0f);
+                        0, dp(66), 1.0f);
                     if (col == 1) tileParams.leftMargin = dp(8);
                     row.addView(tile, tileParams);
                 }
                 LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(62));
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(66));
                 rowParams.bottomMargin = dp(7);
                 list.addView(row, rowParams);
             }
         }
-        selectionStatus = text("CURRENT SELECTION: " +
+        selectionStatus = text("CURRENT SHORTCUT: " +
             preferences.getString(PREF_SELECTED_CAR, "NONE"), 9, COLOR_AQUA, true);
         LinearLayout.LayoutParams selectedParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -561,7 +582,7 @@ public final class FestivalHubActivity extends Activity {
         dealers.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(dealers);
 
-        List<String> allCars = listDirectories(carsDirectory);
+        List<String> allCars = listInstalledCars();
         for (int i = 0; i < DEALER_IDS.length; i++) {
             String id = DEALER_IDS[i];
             List<String> stock = getDealerStock(id, allCars);
@@ -678,7 +699,7 @@ public final class FestivalHubActivity extends Activity {
         LinearLayout page = pageColumn();
         page.addView(text("WORLD MAP", 27, COLOR_TEXT, true));
         TextView note = text(
-            "ORIGINAL FESTIVAL ISLAND CONCEPT  /  NOT THE FORZA HORIZON 1 MAP",
+            "FESTIVAL ISLAND  /  3D HEIGHTFIELD + ELEVATED 4.5 KM LOOP",
             8, COLOR_AQUA, true);
         note.setLetterSpacing(0.07f);
         page.addView(note);
@@ -692,8 +713,9 @@ public final class FestivalHubActivity extends Activity {
         frameParams.topMargin = dp(9);
         page.addView(frame, frameParams);
         TextView disclaimer = text(
-            "This is a 2D navigational concept only. It does not contain a drivable 3D island, " +
-            "streaming terrain, or implemented event triggers.",
+            "This shaded relief preview is built from the same island height function as the generated " +
+            "track mesh. Use ARCADE to launch the installed circuit; unrestricted free-roam streaming " +
+            "and live event triggers are not implemented.",
             9, COLOR_MUTED, false);
         LinearLayout.LayoutParams disclaimerParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -723,6 +745,14 @@ public final class FestivalHubActivity extends Activity {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         labelParams.topMargin = dp(4);
         tile.addView(label, labelParams);
+        tile.setFocusable(true);
+        tile.setOnFocusChangeListener((view, focused) -> {
+            view.animate().scaleX(focused ? 1.025f : 1.0f)
+                .scaleY(focused ? 1.025f : 1.0f).setDuration(110L).start();
+            view.setElevation(focused ? dp(7) : dp(1));
+            view.setBackground(shape(focused ? 0xff203d50 : COLOR_PANEL,
+                focused ? COLOR_AQUA : COLOR_PANEL_EDGE, focused ? dp(2) : dp(1), dp(14)));
+        });
         tile.setOnClickListener(view -> action.run());
         return tile;
     }
@@ -762,8 +792,19 @@ public final class FestivalHubActivity extends Activity {
         button.setTextColor(selected ? Color.WHITE : COLOR_MUTED);
         button.setPadding(dp(7), 0, dp(7), 0);
         button.setMinWidth(0);
+        button.setFocusable(true);
         button.setBackground(shape(selected ? 0xff263f50 : 0x00102030,
             selected ? COLOR_AQUA : 0x00263a4a, selected ? dp(1) : 0, dp(7)));
+        button.setOnFocusChangeListener((view, focused) -> {
+            view.animate().scaleX(focused ? 1.06f : 1.0f)
+                .scaleY(focused ? 1.06f : 1.0f).setDuration(100L).start();
+            view.setElevation(focused ? dp(6) : 0f);
+            if (focused && !selected)
+                button.setBackground(shape(0xff203c4e, COLOR_AQUA, dp(2), dp(7)));
+            else
+                button.setBackground(shape(selected ? 0xff263f50 : 0x00102030,
+                    selected ? COLOR_AQUA : 0x00263a4a, selected ? dp(1) : 0, dp(7)));
+        });
         return button;
     }
 
@@ -819,15 +860,82 @@ public final class FestivalHubActivity extends Activity {
             return result;
         Arrays.sort(names, String.CASE_INSENSITIVE_ORDER);
         for (String name : names) {
-            if (new File(directory, name).isDirectory())
+            if (new File(directory, name).isDirectory() && !name.startsWith("."))
                 result.add(name);
         }
         return result;
     }
 
+    /** List only engine-readable cars/models/<id>/<id>.xml entries. */
+    private List<String> listInstalledCars() {
+        ArrayList<String> result = new ArrayList<>();
+        for (String id : listDirectories(carsDirectory)) {
+            File descriptor = new File(new File(carsDirectory, id), id + ".xml");
+            if (descriptor.isFile())
+                result.add(id);
+        }
+        return result;
+    }
+
+    /** List category/track pairs only when the descriptor and its 3D model exist. */
+    private List<String> listInstalledTracks() {
+        ArrayList<String> result = new ArrayList<>();
+        for (String category : listDirectories(tracksDirectory)) {
+            File categoryDirectory = new File(tracksDirectory, category);
+            for (String id : listDirectories(categoryDirectory)) {
+                File trackDirectory = new File(categoryDirectory, id);
+                File descriptor = new File(trackDirectory, id + ".xml");
+                if (!descriptor.isFile())
+                    continue;
+                String modelName = readTrackModelName(descriptor);
+                if (modelName != null && new File(trackDirectory, modelName).isFile())
+                    result.add(category + "/" + id);
+            }
+        }
+        Collections.sort(result, String.CASE_INSENSITIVE_ORDER);
+        return result;
+    }
+
+    private String readTrackModelName(File descriptor) {
+        try (java.io.BufferedReader reader =
+                 new java.io.BufferedReader(new java.io.FileReader(descriptor))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                int marker = line.indexOf("name=\"3d description\"");
+                if (marker < 0)
+                    continue;
+                int value = line.indexOf("val=\"", marker);
+                if (value < 0)
+                    continue;
+                int start = value + 5;
+                int end = line.indexOf('"', start);
+                if (end > start)
+                    return line.substring(start, end);
+            }
+        } catch (java.io.IOException error) {
+            android.util.Log.w("FestivalHub", "Could not inspect track " + descriptor, error);
+        }
+        // Most standard track packs name their visual scene track.ac.
+        File defaultModel = new File(descriptor.getParentFile(), "track.ac");
+        return defaultModel.isFile() ? "track.ac" : null;
+    }
+
     private void launchSimulator(String message) {
         Toast.makeText(this, message, Toast.LENGTH_LONG).show();
         startActivity(new Intent(this, SpeedDreamsActivity.class));
+    }
+
+    private void moveFestivalTab(int direction) {
+        String[] tabs = {"HOME", "ARCADE", "SANDBOX", "GARAGE", "DEALERS", "MAP"};
+        int current = 0;
+        for (int i = 0; i < tabs.length; i++) {
+            if (tabs[i].equals(currentPage)) {
+                current = i;
+                break;
+            }
+        }
+        int next = (current + direction + tabs.length) % tabs.length;
+        render(tabs[next]);
     }
 
     @Override
@@ -837,6 +945,14 @@ public final class FestivalHubActivity extends Activity {
                 render("HOME");
                 return true;
             }
+        }
+        if (keyCode == KeyEvent.KEYCODE_BUTTON_L1 || keyCode == KeyEvent.KEYCODE_PAGE_UP) {
+            moveFestivalTab(-1);
+            return true;
+        }
+        if (keyCode == KeyEvent.KEYCODE_BUTTON_R1 || keyCode == KeyEvent.KEYCODE_PAGE_DOWN) {
+            moveFestivalTab(1);
+            return true;
         }
         return super.onKeyDown(keyCode, event);
     }
@@ -971,7 +1087,7 @@ public final class FestivalHubActivity extends Activity {
         }
     }
 
-    /** Stylized, original island overview; marker taps identify concept activities only. */
+    /** Isometric relief preview derived from the same original island heightfield. */
     private final class IslandMapView extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final String[] names = {
@@ -979,93 +1095,237 @@ public final class FestivalHubActivity extends Activity {
             "DRIFT PARK", "AIRFIELD", "OLD TOWN"
         };
         private final float[][] points = {
-            {0.50f, 0.50f}, {0.19f, 0.30f}, {0.68f, 0.20f},
-            {0.77f, 0.59f}, {0.34f, 0.76f}, {0.78f, 0.84f}
+            {0.0f, 0.0f}, {820.0f, 20.0f}, {980.0f, 1320.0f},
+            {-180.0f, 720.0f}, {760.0f, 520.0f}, {320.0f, 1080.0f}
         };
         private int selected = 0;
+        private float lastScale = 1.0f;
+        private float lastCenterX = 0.0f;
+        private float lastCenterY = 0.0f;
 
-        IslandMapView() { super(FestivalHubActivity.this); setClickable(true); }
+        IslandMapView() {
+            super(FestivalHubActivity.this);
+            setClickable(true);
+            setFocusable(true);
+        }
+
+        private double terrainElevation(double x, double y) {
+            double nx = (x - 350.0) / 1450.0;
+            double ny = (y - 575.0) / 1510.0;
+            double radius = Math.sqrt(nx * nx + ny * ny);
+            double angle = Math.atan2(ny, nx);
+            double coast = 1.0
+                + 0.045 * Math.sin(3.0 * angle + 0.65)
+                + 0.025 * Math.sin(7.0 * angle - 0.8)
+                + 0.016 * Math.cos(11.0 * angle + 0.2);
+            double boundary = coast - radius;
+            if (boundary <= 0.0)
+                return -18.0;
+            double radial = Math.max(0.0, Math.min(1.0, boundary));
+            double base = 10.0 + 132.0 * Math.pow(radial, 1.18);
+            double peaks =
+                138.0 * Math.exp(-(
+                    Math.pow((x - 430.0) / 270.0, 2)
+                    + Math.pow((y - 730.0) / 310.0, 2))) +
+                112.0 * Math.exp(-(
+                    Math.pow((x - 940.0) / 300.0, 2)
+                    + Math.pow((y - 1160.0) / 340.0, 2))) +
+                72.0 * Math.exp(-(
+                    Math.pow((x + 340.0) / 245.0, 2)
+                    + Math.pow((y - 440.0) / 260.0, 2))) +
+                54.0 * Math.exp(-(
+                    Math.pow((x - 40.0) / 410.0, 2)
+                    + Math.pow((y - 1330.0) / 240.0, 2)));
+            double rolling = (
+                10.0 * Math.sin(x / 175.0 + Math.sin(y / 290.0))
+                + 8.0 * Math.sin(y / 148.0 + x / 360.0)
+                + 5.0 * Math.cos((x - y) / 115.0)
+            ) * Math.min(1.0, radial * 2.8);
+            double shore = 5.0 * Math.min(1.0, boundary / 0.13);
+            return Math.max(1.5, base + peaks + rolling + shore);
+        }
+
+        private float[] project(float x, float y, double z, float width, float height) {
+            float scale = Math.min(width / 3300.0f, height / 2500.0f) * 1.18f;
+            lastScale = scale;
+            lastCenterX = width * 0.5f;
+            lastCenterY = height * 0.51f;
+            float sx = lastCenterX + (((x - 350.0f) - (y - 575.0f)) * 0.48f) * scale;
+            float sy = lastCenterY + (((x - 350.0f) + (y - 575.0f)) * 0.22f
+                - (float)z * 0.70f) * scale;
+            return new float[] {sx, sy};
+        }
+
+        private Path festivalRoute(float width, float height) {
+            Path route = new Path();
+            float x = 0.0f, y = 0.0f, heading = 0.0f;
+            float distance = 0.0f;
+            boolean first = true;
+            float[] straightLengths = {700.0f, 450.0f, 700.0f, 450.0f};
+            for (int section = 0; section < 8; section++) {
+                if ((section & 1) == 0) {
+                    float length = straightLengths[section / 2];
+                    int steps = 28;
+                    for (int j = 0; j <= steps; j++) {
+                        if (section > 0 && j == 0) continue;
+                        float along = length * j / steps;
+                        float px = x + along * (float)Math.cos(heading);
+                        float py = y + along * (float)Math.sin(heading);
+                        float ds = distance + along;
+                        float phase = (float)(2.0 * Math.PI * ds / 4500.0);
+                        double z = 82.0 + 20.0 * Math.sin(2.0 * phase + 0.15)
+                            + 10.0 * Math.sin(5.0 * phase + 0.4);
+                        float[] point = project(px, py, z, width, height);
+                        if (first) { route.moveTo(point[0], point[1]); first = false; }
+                        else route.lineTo(point[0], point[1]);
+                    }
+                    x += length * (float)Math.cos(heading);
+                    y += length * (float)Math.sin(heading);
+                    distance += length;
+                } else {
+                    float radius = 350.0f;
+                    float arc = (float)(Math.PI / 2.0);
+                    float cx = x - radius * (float)Math.sin(heading);
+                    float cy = y + radius * (float)Math.cos(heading);
+                    float start = heading - (float)Math.PI / 2.0f;
+                    int steps = 24;
+                    for (int j = 1; j <= steps; j++) {
+                        float angle = arc * j / steps;
+                        float px = cx + radius * (float)Math.cos(start + angle);
+                        float py = cy + radius * (float)Math.sin(start + angle);
+                        float ds = distance + radius * angle;
+                        float phase = (float)(2.0 * Math.PI * ds / 4500.0);
+                        double z = 82.0 + 20.0 * Math.sin(2.0 * phase + 0.15)
+                            + 10.0 * Math.sin(5.0 * phase + 0.4);
+                        float[] point = project(px, py, z, width, height);
+                        route.lineTo(point[0], point[1]);
+                    }
+                    float end = start + arc;
+                    x = cx + radius * (float)Math.cos(end);
+                    y = cy + radius * (float)Math.sin(end);
+                    heading += arc;
+                    distance += radius * arc;
+                }
+            }
+            route.close();
+            return route;
+        }
+
+        private void drawRelief(Canvas canvas, float width, float height) {
+            final int columns = 40;
+            final int rows = 44;
+            final float minX = -1000.0f, maxX = 1700.0f;
+            final float minY = -900.0f, maxY = 2000.0f;
+            float dx = (maxX - minX) / columns;
+            float dy = (maxY - minY) / rows;
+            // Painter's order follows the isometric depth axis.
+            for (int depth = 0; depth <= columns + rows; depth++) {
+                for (int iy = Math.max(0, depth - columns);
+                     iy <= Math.min(rows - 1, depth); iy++) {
+                    int ix = depth - iy;
+                    if (ix < 0 || ix >= columns || iy < 0 || iy >= rows) continue;
+                    float x0 = minX + ix * dx;
+                    float y0 = minY + iy * dy;
+                    double z00 = terrainElevation(x0, y0);
+                    double z10 = terrainElevation(x0 + dx, y0);
+                    double z11 = terrainElevation(x0 + dx, y0 + dy);
+                    double z01 = terrainElevation(x0, y0 + dy);
+                    if (z00 < 0 || z10 < 0 || z11 < 0 || z01 < 0) continue;
+                    float[] p00 = project(x0, y0, z00, width, height);
+                    float[] p10 = project(x0 + dx, y0, z10, width, height);
+                    float[] p11 = project(x0 + dx, y0 + dy, z11, width, height);
+                    float[] p01 = project(x0, y0 + dy, z01, width, height);
+                    float average = (float)((z00 + z10 + z11 + z01) * 0.25);
+                    float slope = (float)(Math.abs(z00 - z11) + Math.abs(z10 - z01));
+                    int base;
+                    if (average < 22.0f) {
+                        base = 0xffb8a77a;
+                    } else if (average > 150.0f || slope > 105.0f) {
+                        base = 0xff77756a;
+                    } else if (average > 100.0f) {
+                        base = 0xff4e6750;
+                    } else {
+                        base = 0xff527b55;
+                    }
+                    int variation = ((ix * 13 + iy * 7) % 9) - 4;
+                    int r = Math.max(0, Math.min(255, Color.red(base) + variation));
+                    int g = Math.max(0, Math.min(255, Color.green(base) + variation));
+                    int b = Math.max(0, Math.min(255, Color.blue(base) + variation));
+                    paint.setColor(Color.rgb(r, g, b));
+                    paint.setStyle(Paint.Style.FILL);
+                    Path cell = new Path();
+                    cell.moveTo(p00[0], p00[1]);
+                    cell.lineTo(p10[0], p10[1]);
+                    cell.lineTo(p11[0], p11[1]);
+                    cell.lineTo(p01[0], p01[1]);
+                    cell.close();
+                    canvas.drawPath(cell, paint);
+                    if ((ix + iy) % 4 == 0) {
+                        paint.setColor(0x1bdeead0);
+                        paint.setStyle(Paint.Style.STROKE);
+                        paint.setStrokeWidth(dp(0.55f));
+                        canvas.drawPath(cell, paint);
+                    }
+                }
+            }
+        }
 
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
-            float w = getWidth();
-            float h = getHeight();
-            if (w <= 0 || h <= 0) return;
+            float width = getWidth();
+            float height = getHeight();
+            if (width <= 0 || height <= 0) return;
 
-            paint.setShader(new LinearGradient(0, 0, w, h,
-                0xff123c49, 0xff09212c, Shader.TileMode.CLAMP));
-            canvas.drawRect(0, 0, w, h, paint);
+            paint.setShader(new LinearGradient(0, 0, width, height,
+                0xff0a4055, 0xff061c2a, Shader.TileMode.CLAMP));
+            canvas.drawRect(0, 0, width, height, paint);
             paint.setShader(null);
+            drawRelief(canvas, width, height);
 
-            Path island = new Path();
-            island.moveTo(w * 0.18f, h * 0.14f);
-            island.cubicTo(w * 0.31f, h * 0.04f, w * 0.47f, h * 0.12f, w * 0.56f, h * 0.10f);
-            island.cubicTo(w * 0.79f, h * 0.14f, w * 0.90f, h * 0.32f, w * 0.86f, h * 0.48f);
-            island.cubicTo(w * 0.94f, h * 0.67f, w * 0.78f, h * 0.90f, w * 0.58f, h * 0.89f);
-            island.cubicTo(w * 0.42f, h * 0.98f, w * 0.20f, h * 0.82f, w * 0.15f, h * 0.66f);
-            island.cubicTo(w * 0.04f, h * 0.47f, w * 0.07f, h * 0.25f, w * 0.18f, h * 0.14f);
-            island.close();
-            paint.setColor(0xff527b68);
-            canvas.drawPath(island, paint);
-            paint.setColor(0xff6d9270);
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(dp(3));
-            canvas.drawPath(island, paint);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            paint.setStrokeWidth(dp(7));
+            paint.setColor(0xff182027);
+            Path route = festivalRoute(width, height);
+            canvas.drawPath(route, paint);
+            paint.setStrokeWidth(dp(1.2f));
+            paint.setColor(0xffe7dcb8);
+            canvas.drawPath(route, paint);
             paint.setStyle(Paint.Style.FILL);
-
-            Path ridge = new Path();
-            ridge.moveTo(w * 0.20f, h * 0.54f);
-            ridge.cubicTo(w * 0.32f, h * 0.32f, w * 0.48f, h * 0.44f, w * 0.59f, h * 0.25f);
-            ridge.cubicTo(w * 0.69f, h * 0.19f, w * 0.76f, h * 0.38f, w * 0.78f, h * 0.48f);
-            paint.setColor(0xff355b51);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(dp(18));
-            canvas.drawPath(ridge, paint);
-            paint.setStyle(Paint.Style.FILL);
-
-            Path road = new Path();
-            road.moveTo(w * 0.19f, h * 0.30f);
-            road.cubicTo(w * 0.37f, h * 0.40f, w * 0.28f, h * 0.59f, w * 0.50f, h * 0.50f);
-            road.cubicTo(w * 0.72f, h * 0.40f, w * 0.70f, h * 0.69f, w * 0.78f, h * 0.84f);
-            paint.setColor(0xffd6c9a1);
-            paint.setStrokeWidth(dp(4));
-            paint.setStyle(Paint.Style.STROKE);
-            canvas.drawPath(road, paint);
-            paint.setStyle(Paint.Style.FILL);
-
-            paint.setTextSize(dp(9));
-            paint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-            paint.setColor(0xbbe9f3e8);
-            canvas.drawText("NORTH RIDGE", w * 0.38f, h * 0.18f, paint);
-            canvas.drawText("SOUTH COAST", w * 0.42f, h * 0.93f, paint);
 
             for (int i = 0; i < points.length; i++) {
-                float x = w * points[i][0];
-                float y = h * points[i][1];
+                float[] marker = project(points[i][0], points[i][1],
+                    terrainElevation(points[i][0], points[i][1]) + 14.0,
+                    width, height);
                 paint.setColor(i == selected ? COLOR_ACCENT : COLOR_AQUA);
-                canvas.drawCircle(x, y, dp(i == selected ? 8 : 6), paint);
-                paint.setColor(0xee07111c);
-                canvas.drawCircle(x, y, dp(2), paint);
+                canvas.drawCircle(marker[0], marker[1], dp(i == selected ? 7 : 5), paint);
+                paint.setColor(0xff07111c);
+                canvas.drawCircle(marker[0], marker[1], dp(2), paint);
             }
 
-            paint.setColor(Color.WHITE);
-            paint.setTextSize(dp(10));
             paint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            paint.setTextSize(dp(10));
+            paint.setColor(Color.WHITE);
             canvas.drawText("SELECTED  /  " + names[selected], dp(14), dp(22), paint);
             paint.setTextSize(dp(7));
-            paint.setColor(0xbbeaf4f4);
-            canvas.drawText("CONCEPT MAP  •  NOT A LIVE GAME WORLD", dp(14), dp(35), paint);
+            paint.setColor(0xddeaf4f4);
+            canvas.drawText("3D RELIEF PREVIEW  /  COAST • FOREST • HIGHLANDS", dp(14), dp(35), paint);
+            paint.setTypeface(android.graphics.Typeface.DEFAULT);
         }
 
         @Override public boolean onTouchEvent(android.view.MotionEvent event) {
             if (event.getAction() == android.view.MotionEvent.ACTION_UP) {
-                float w = getWidth();
-                float h = getHeight();
+                float width = getWidth();
+                float height = getHeight();
                 float best = Float.MAX_VALUE;
                 int nearest = selected;
                 for (int i = 0; i < points.length; i++) {
-                    float dx = event.getX() - w * points[i][0];
-                    float dy = event.getY() - h * points[i][1];
+                    float[] marker = project(points[i][0], points[i][1],
+                        terrainElevation(points[i][0], points[i][1]) + 14.0,
+                        width, height);
+                    float dx = event.getX() - marker[0];
+                    float dy = event.getY() - marker[1];
                     float distance = dx * dx + dy * dy;
                     if (distance < best) {
                         best = distance;
@@ -1075,11 +1335,13 @@ public final class FestivalHubActivity extends Activity {
                 selected = nearest;
                 invalidate();
                 Toast.makeText(FestivalHubActivity.this,
-                    names[selected] + "  /  activity concept marker",
+                    names[selected] + "  /  map region marker",
                     Toast.LENGTH_SHORT).show();
                 return true;
             }
             return true;
         }
+    }
+
     }
 }
