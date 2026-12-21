@@ -228,7 +228,7 @@ public final class FestivalCutsceneActivity extends Activity {
                 subtitle = "COASTAL ROADS  /  HIGHLAND PASSES";
             } else if (elapsed < 11.8f) {
                 title = "MAKE IT YOURS";
-                subtitle = "YOUR CAR. YOUR CHARACTER. YOUR STORY.";
+                subtitle = "FESTIVAL ISLAND  /  YOUR STORY STARTS HERE.";
             } else {
                 title = "SPEED DREAMS FESTIVAL";
                 subtitle = "THE ROAD IS YOURS.";
