@@ -116,6 +116,19 @@ class FestivalExperienceTests(unittest.TestCase):
         self.assertIn("No contact, injury, takedown", self.hub)
         self.assertIn("no synthetic ai voice", self.hub.lower())
 
+    def test_character_exit_reveal_cinematic_uses_rigged_preview_and_fades(self):
+        self.assertIn("FestivalCharacterRevealActivity", self.hub)
+        self.assertIn('primaryButton("PLAY CHARACTER EXIT SCENE")', self.hub)
+        self.assertIn('android:name="org.speed_dreams.android.FestivalCharacterRevealActivity"',
+                      (ROOT / "android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8"))
+        reveal = (JAVA / "FestivalCharacterRevealActivity.java").read_text(encoding="utf-8")
+        self.assertIn("preview.setAnimation(2)", reveal)
+        self.assertIn('getString("character_gender", "male")', reveal)
+        self.assertIn('blackout.animate().alpha(0.0f)', reveal)
+        self.assertIn('preview.setPreviewReadyListener', reveal)
+        self.assertIn('preview.setAnimation(0)', reveal)
+        self.assertIn('removeCallbacksAndMessages(null)', reveal)
+
     def test_old_free_roam_limitation_is_preserved(self):
         self.assertIn("FREE-ROAM WORLD STREAMING: NOT YET AVAILABLE", self.hub)
         self.assertIn("actual vehicle-exit control", self.hub)

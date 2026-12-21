@@ -506,14 +506,25 @@ public final class FestivalHubActivity extends Activity {
         Button play = primaryButton("PLAY FESTIVAL INTRO");
         play.setOnClickListener(view -> launchCutscene());
         LinearLayout.LayoutParams playParams = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(42));
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(40));
         playParams.topMargin = dp(8);
         page.addView(play, playParams);
+
+        Button characterReveal = primaryButton("PLAY CHARACTER EXIT SCENE");
+        characterReveal.setOnClickListener(view -> launchCharacterReveal());
+        LinearLayout.LayoutParams revealParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(40));
+        revealParams.topMargin = dp(6);
+        page.addView(characterReveal, revealParams);
         return page;
     }
 
     private void launchCutscene() {
         startActivity(new Intent(this, FestivalCutsceneActivity.class));
+    }
+
+    private void launchCharacterReveal() {
+        startActivity(new Intent(this, FestivalCharacterRevealActivity.class));
     }
 
     private View buildActivitiesPage() {

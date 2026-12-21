@@ -2,6 +2,7 @@ package org.speed_dreams.android;
 
 import android.content.Context;
 import android.graphics.Color;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -18,6 +19,8 @@ public final class CharacterPreviewView extends WebView {
     private boolean crowdDemo;
     private boolean pageReady;
     private boolean released;
+    private boolean modelReady;
+    private Runnable previewReadyListener;
 
     public CharacterPreviewView(Context context) {
         super(context);
@@ -33,6 +36,7 @@ public final class CharacterPreviewView extends WebView {
         setOverScrollMode(OVER_SCROLL_NEVER);
         setFocusable(false);
         setWebChromeClient(new WebChromeClient());
+        addJavascriptInterface(new PreviewBridge(), "AndroidPreview");
         setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
@@ -42,6 +46,24 @@ public final class CharacterPreviewView extends WebView {
             }
         });
         loadPreview();
+    }
+
+    public void setPreviewReadyListener(Runnable listener) {
+        previewReadyListener = listener;
+        if (modelReady && listener != null)
+            post(listener);
+    }
+
+    private final class PreviewBridge {
+        @JavascriptInterface
+        public void onReady() {
+            post(() -> {
+                if (released) return;
+                modelReady = true;
+                if (previewReadyListener != null)
+                    previewReadyListener.run();
+            });
+        }
     }
 
     public void setCharacter(String gender) {
@@ -61,6 +83,7 @@ public final class CharacterPreviewView extends WebView {
             return;
         crowdDemo = enabled;
         pageReady = false;
+        modelReady = false;
         loadPreview();
     }
 
@@ -104,7 +127,10 @@ public final class CharacterPreviewView extends WebView {
             return;
         released = true;
         pageReady = false;
+        modelReady = false;
+        previewReadyListener = null;
         stopLoading();
+        removeJavascriptInterface("AndroidPreview");
         setWebChromeClient(null);
         setWebViewClient(null);
         removeAllViews();

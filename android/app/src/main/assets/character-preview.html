@@ -221,6 +221,7 @@ function setCharacter(gender){
   setAnimation(animationMode);
   loading.style.display="none";
   document.getElementById("caption").textContent="QUATERNIUS CC0 RIGGED CHARACTER  /  BLACK T-SHIRT + BLACK TROUSERS";
+  if(window.AndroidPreview&&window.AndroidPreview.onReady)window.AndroidPreview.onReady();
  });
 }
 function setAnimation(mode){
@@ -265,6 +266,7 @@ function startCrowd(){
    if(count===plan.length){
     loading.style.display="none";
     document.getElementById("caption").textContent="FESTIVAL CROWD PREVIEW  /  NON-CONTACT REACTIONS";
+    if(window.AndroidPreview&&window.AndroidPreview.onReady)window.AndroidPreview.onReady();
    }
   });
  });
