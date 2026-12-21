@@ -90,6 +90,7 @@ class FestivalExperienceTests(unittest.TestCase):
         cutscene = (JAVA / "FestivalCutsceneActivity.java").read_text(encoding="utf-8")
         self.assertIn("postInvalidateOnAnimation()", cutscene)
         self.assertIn("FESTIVAL ISLAND", cutscene)
+        self.assertIn("drawFestivalCrowd(canvas, elapsed)", cutscene)
         self.assertIn("restart()", cutscene)
 
     def test_old_free_roam_limitation_is_preserved(self):

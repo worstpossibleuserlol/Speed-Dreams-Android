@@ -191,6 +191,9 @@ public final class FestivalCutsceneActivity extends Activity {
                 canvas.drawLine(x, y, x + 50 + (i % 4) * 18, y, paint);
             }
 
+            // Animated, non-interactive festival crowd silhouettes along the promenade.
+            drawFestivalCrowd(canvas, elapsed);
+
             // Sweeping road that connects the coast to the ridge line.
             Path road = new Path();
             road.moveTo(682, 445);
@@ -260,6 +263,34 @@ public final class FestivalCutsceneActivity extends Activity {
             } else if (!isFinished) {
                 postInvalidateOnAnimation();
             }
+        }
+
+
+        private void drawFestivalCrowd(Canvas canvas, float elapsed) {
+            int[] outfits = {0xff14232d, 0xff26343d, 0xff182b35, 0xff33434a};
+            for (int i = 0; i < 7; i++) {
+                float sway = (float)Math.sin(elapsed * 1.8f + i * 0.72f);
+                float x = 116.0f + i * 48.0f + sway * 3.0f;
+                float y = 488.0f + (i % 2) * 6.0f;
+                paint.setColor(0x66030a10);
+                canvas.drawOval(new RectF(x - 10, y + 1, x + 11, y + 6), paint);
+                paint.setColor(0xffbd8e72);
+                canvas.drawCircle(x, y - 26, 5.5f, paint);
+                paint.setColor(outfits[i % outfits.length]);
+                canvas.drawRoundRect(new RectF(x - 5.5f, y - 19, x + 5.5f, y + 1),
+                    3.5f, 3.5f, paint);
+                paint.setStrokeWidth(3.2f);
+                paint.setStrokeCap(Paint.Cap.ROUND);
+                paint.setColor(0xffbd8e72);
+                float wave = i == 2 ? (float)Math.sin(elapsed * 3.1f) * 8.0f : sway * 2.0f;
+                canvas.drawLine(x - 4, y - 15, x - 10, y - 7, paint);
+                canvas.drawLine(x + 4, y - 15, x + 10, y - 7 + wave, paint);
+                paint.setStrokeWidth(3.5f);
+                paint.setColor(0xff101820);
+                canvas.drawLine(x - 2.5f, y, x - 4, y + 13, paint);
+                canvas.drawLine(x + 2.5f, y, x + 4, y + 13, paint);
+            }
+            paint.setStrokeCap(Paint.Cap.BUTT);
         }
 
         private float smooth(float value) {
