@@ -85,6 +85,8 @@ public final class ConsoleHomeActivity extends Activity {
     protected void onResume() {
         super.onResume();
         updateControllerStatus();
+        if (heroArtwork != null && preferences.getBoolean(PREF_MOTION, true))
+            heroArtwork.startAnimation();
         if (launchingGame && playButton != null) {
             launchingGame = false;
             playButton.setEnabled(true);
@@ -97,6 +99,8 @@ public final class ConsoleHomeActivity extends Activity {
     @Override
     protected void onPause() {
         handler.removeCallbacks(controllerRefresh);
+        if (heroArtwork != null)
+            heroArtwork.stopAnimation();
         super.onPause();
     }
 
@@ -342,22 +346,49 @@ public final class ConsoleHomeActivity extends Activity {
 
     private View buildContentCard() {
         LinearLayout card = cardColumn();
-        TextView eyebrow = text("CONTENT STATUS", 9, COLOR_ACCENT, true);
+        TextView eyebrow = text("YOUR COLLECTION", 9, COLOR_ACCENT, true);
         eyebrow.setLetterSpacing(0.15f);
         card.addView(eyebrow);
 
         File data = new File(getFilesDir(), "speed-dreams-data");
-        boolean carsReady = new File(data, "cars").isDirectory();
-        boolean tracksReady = new File(data, "tracks").isDirectory();
-        card.addView(statusLine("VEHICLE LIBRARY", carsReady));
-        card.addView(statusLine("TRACK LIBRARY", tracksReady));
+        File cars = new File(data, "cars");
+        File tracks = new File(data, "tracks");
+        int vehicleCount = countChildDirectories(cars);
+        int trackCount = countChildDirectories(tracks);
 
-        TextView note = text("Installed locally on this device.", 9, COLOR_MUTED, false);
+        card.addView(statusLine("VEHICLE LIBRARY", cars.isDirectory()));
+        card.addView(statusLine("TRACK LIBRARY", tracks.isDirectory()));
+
+        TextView inventory = text(
+            vehicleCount + " VEHICLES     " + trackCount + " LOCATIONS",
+            8, COLOR_TEAL, true);
+        inventory.setLetterSpacing(0.06f);
+        LinearLayout.LayoutParams inventoryParams = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        inventoryParams.topMargin = dp(7);
+        card.addView(inventory, inventoryParams);
+
+        TextView note = text("CONTENT STORED ON THIS DEVICE", 7, COLOR_MUTED, true);
+        note.setLetterSpacing(0.11f);
         LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        noteParams.topMargin = dp(8);
+        noteParams.topMargin = dp(5);
         card.addView(note, noteParams);
         return card;
+    }
+
+    private static int countChildDirectories(File directory) {
+        if (!directory.isDirectory())
+            return 0;
+        String[] names = directory.list();
+        if (names == null)
+            return 0;
+        int count = 0;
+        for (String name : names) {
+            if (new File(directory, name).isDirectory())
+                count++;
+        }
+        return count;
     }
 
     private View statusLine(String label, boolean ready) {
@@ -367,15 +398,23 @@ public final class ConsoleHomeActivity extends Activity {
         TextView indicator = text(ready ? "●" : "○", 10,
             ready ? COLOR_TEAL : COLOR_MUTED, true);
         line.addView(indicator);
-        TextView title = text(label, 9, COLOR_TEXT, true);
-        title.setLetterSpacing(0.07f);
+        TextView title = text(label, 8, COLOR_TEXT, true);
+        title.setLetterSpacing(0.055f);
         LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        titleParams.leftMargin = dp(8);
+        titleParams.leftMargin = dp(7);
         line.addView(title, titleParams);
+
+        View spacer = new View(this);
+        line.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1.0f));
+        TextView state = text(ready ? "AVAILABLE" : "NOT INSTALLED", 7,
+            ready ? COLOR_TEAL : COLOR_MUTED, true);
+        state.setLetterSpacing(0.045f);
+        line.addView(state);
+
         LinearLayout.LayoutParams lineParams = new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(27));
-        lineParams.topMargin = dp(6);
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(25));
+        lineParams.topMargin = dp(5);
         line.setLayoutParams(lineParams);
         return line;
     }
@@ -383,23 +422,27 @@ public final class ConsoleHomeActivity extends Activity {
     private View buildUtilityActions() {
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
+
+        Button garage = smallButton("GARAGE");
+        garage.setOnClickListener(view -> {
+            performUiHaptic(view);
+            showLibraryBrowser();
+        });
+        actions.addView(garage, weightParams(1.0f));
+
         Button options = smallButton("OPTIONS");
         options.setOnClickListener(view -> {
             performUiHaptic(view);
             showOptions();
         });
-        actions.addView(options, new LinearLayout.LayoutParams(0,
-            LinearLayout.LayoutParams.MATCH_PARENT, 1.0f));
+        actions.addView(options, weightParams(1.0f, dp(7)));
 
         Button controls = smallButton("CONTROLS");
         controls.setOnClickListener(view -> {
             performUiHaptic(view);
             showControls();
         });
-        LinearLayout.LayoutParams controlsParams = new LinearLayout.LayoutParams(0,
-            LinearLayout.LayoutParams.MATCH_PARENT, 1.0f);
-        controlsParams.leftMargin = dp(8);
-        actions.addView(controls, controlsParams);
+        actions.addView(controls, weightParams(1.0f, dp(7)));
         return actions;
     }
 
@@ -481,9 +524,11 @@ public final class ConsoleHomeActivity extends Activity {
             if (preferences.getBoolean(PREF_MOTION, true)) {
                 view.animate().scaleX(hasFocus ? 1.025f : 1.0f)
                     .scaleY(hasFocus ? 1.025f : 1.0f).setDuration(110L).start();
+                view.setElevation(dp(hasFocus ? 5 : 0));
             } else {
                 view.setScaleX(1.0f);
                 view.setScaleY(1.0f);
+                view.setElevation(0.0f);
             }
             if (hasFocus && preferences.getBoolean(PREF_HAPTICS, true))
                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
@@ -553,6 +598,46 @@ public final class ConsoleHomeActivity extends Activity {
         controllerStatus.setTextColor(connected ? COLOR_TEAL : COLOR_MUTED);
     }
 
+    private void showLibraryBrowser() {
+        File data = new File(getFilesDir(), "speed-dreams-data");
+        showLibraryList("INSTALLED VEHICLES", new File(data, "cars"),
+            "TRACK LOCATIONS", new File(data, "tracks"), true);
+    }
+
+    private void showLibraryList(
+        String title, File directory, String alternateTitle, File alternateDirectory,
+        boolean vehicleList) {
+        java.util.ArrayList<String> installed = new java.util.ArrayList<>();
+        String[] names = directory.list();
+        if (names != null) {
+            java.util.Arrays.sort(names, String.CASE_INSENSITIVE_ORDER);
+            for (String name : names) {
+                if (new File(directory, name).isDirectory())
+                    installed.add(name);
+            }
+        }
+        String[] entries = installed.toArray(new String[installed.size()]);
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this)
+            .setTitle(title + "  /  " + entries.length);
+
+        if (entries.length == 0) {
+            dialog.setMessage("No installed entries were found in this library.\n\nInstall the game content package to populate it.");
+        } else {
+            dialog.setItems(entries, (window, which) -> new AlertDialog.Builder(this)
+                .setTitle(entries[which])
+                .setMessage(vehicleList
+                    ? "Installed vehicle content. Choose a car from the simulator's own setup screen before a race."
+                    : "Installed track content. Choose a location from the simulator's race setup screen.")
+                .setPositiveButton("DONE", null)
+                .show());
+        }
+        dialog.setNeutralButton(alternateTitle,
+            (window, which) -> showLibraryList(alternateTitle, alternateDirectory,
+                title, directory, !vehicleList));
+        dialog.setNegativeButton("CLOSE", null);
+        dialog.show();
+    }
+
     private void showOptions() {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -580,6 +665,12 @@ public final class ConsoleHomeActivity extends Activity {
                     .putBoolean(PREF_MOTION, motion.isChecked())
                     .putBoolean(PREF_HAPTICS, haptics.isChecked())
                     .apply();
+                if (heroArtwork != null) {
+                    if (motion.isChecked())
+                        heroArtwork.startAnimation();
+                    else
+                        heroArtwork.stopAnimation();
+                }
                 Toast.makeText(this, "Interface preferences saved.", Toast.LENGTH_SHORT).show();
             })
             .setNegativeButton("CANCEL", null)
