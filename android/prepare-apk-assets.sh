@@ -31,6 +31,9 @@ python3 "${ROOT}/android/download-materials.py" \
     --output "${TEXTURE_DEST}" \
     --source-root "${ROOT}/assets/vendor"
 
+# Generate a real relief-mesh island circuit after its pinned CC0 maps are staged.
+python3 "${ROOT}/tools/generate_festival_island.py" --data-root "${DATA_DEST}"
+
 mkdir -p "${DATA_DEST}/licenses"
 while IFS= read -r -d '' license; do
     rel="${license#${DATA_SOURCE}/}"
