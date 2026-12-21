@@ -262,8 +262,9 @@ def build_road_mesh(route_samples):
         s0, s1 = a[0], b[0]
         u0, u1 = s0 / 14.0, s1 / 14.0
         uv = ((u0, 0.0), (u0, ROAD_WIDTH / 8.0), (u1, ROAD_WIDTH / 8.0), (u1, 0.0))
-        faces.append(((base, base + 1, base + 2), (uv[0], uv[1], uv[2])))
-        faces.append(((base, base + 2, base + 3), (uv[0], uv[2], uv[3])))
+        # Reverse the strip's index order so the visible face normals point upward.
+        faces.append(((base, base + 2, base + 1), (uv[0], uv[2], uv[1])))
+        faces.append(((base, base + 3, base + 2), (uv[0], uv[3], uv[2])))
         for side, points in ((-1.0, (right_vertices[i], right_vertices[i + 1])),
                              (1.0, (left_vertices[i], left_vertices[i + 1]))):
             nx, ny = -math.sin(a[3]), math.cos(a[3])
@@ -272,8 +273,12 @@ def build_road_mesh(route_samples):
             edge_base = len(edge_vertices)
             edge_vertices.extend((points[0], ex0, ex1, points[1]))
             ev = ((s0 / 10.0, 0), (s0 / 10.0, 1), (s1 / 10.0, 1), (s1 / 10.0, 0))
-            edge_faces.append(((edge_base, edge_base + 1, edge_base + 2), (ev[0], ev[1], ev[2])))
-            edge_faces.append(((edge_base, edge_base + 2, edge_base + 3), (ev[0], ev[2], ev[3])))
+            if side > 0:
+                edge_faces.append(((edge_base, edge_base + 2, edge_base + 1), (ev[0], ev[2], ev[1])))
+                edge_faces.append(((edge_base, edge_base + 3, edge_base + 2), (ev[0], ev[3], ev[2])))
+            else:
+                edge_faces.append(((edge_base, edge_base + 1, edge_base + 2), (ev[0], ev[1], ev[2])))
+                edge_faces.append(((edge_base, edge_base + 2, edge_base + 3), (ev[0], ev[2], ev[3])))
     return vertices, faces, edge_vertices, edge_faces
 
 
