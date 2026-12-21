@@ -26,7 +26,34 @@ public final class FestivalDialogue {
         return new String[] {
             "That car looks great.",
             "Are you joining the next event?",
-            "See you out on the road."
+            "See you out on the road.",
+            "The festival stage is open near the coast.",
+            "I heard the hill route is looking good today."
+        };
+    }
+
+    public static String[] annoyedLines() {
+        return new String[] {
+            "Hey! Watch where you're driving!",
+            "This is a pedestrian area. Slow down!",
+            "That was too close. Give people some room.",
+            "I'm reporting that to the festival marshal."
+        };
+    }
+
+    public static String[] stepAsideLines() {
+        return new String[] {
+            "Car coming through. I'll move over.",
+            "I'll wait here until the road is clear.",
+            "No thanks. I'll take the footpath."
+        };
+    }
+
+    public static String[] reportIncidentLines() {
+        return new String[] {
+            "Marshal, please check the pedestrian crossing.",
+            "A driver came too close to the crowd.",
+            "Could someone keep the festival lane clear?"
         };
     }
 }

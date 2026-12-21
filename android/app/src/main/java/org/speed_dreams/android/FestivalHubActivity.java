@@ -160,6 +160,7 @@ public final class FestivalHubActivity extends Activity {
             case "GARAGE": content = buildGaragePage(); break;
             case "DEALERS": content = buildDealersPage(); break;
             case "MAP": content = buildMapPage(); break;
+            case "CINEMATICS": content = buildCinematicsPage(); break;
             case "ACTIVITIES": content = buildActivitiesPage(); break;
             case "SETTINGS": content = buildSettingsPage(); break;
             case "CUSTOMIZE": content = buildCustomizePage(); break;
@@ -219,7 +220,7 @@ public final class FestivalHubActivity extends Activity {
         LinearLayout tabs = new LinearLayout(this);
         tabs.setGravity(Gravity.CENTER_VERTICAL);
         tabs.setOrientation(LinearLayout.HORIZONTAL);
-        String[] names = {"HOME", "ARCADE", "ACTIVITIES", "SANDBOX", "GARAGE", "DEALERS", "MAP", "SETTINGS"};
+        String[] names = {"HOME", "ARCADE", "ACTIVITIES", "SANDBOX", "GARAGE", "DEALERS", "MAP", "CINEMATICS", "SETTINGS"};
         for (String tab : names) {
             boolean selected = tab.equals(currentPage) ||
                 ("SETTINGS".equals(tab) && ("CUSTOMIZE".equals(currentPage) ||
@@ -294,6 +295,11 @@ public final class FestivalHubActivity extends Activity {
         Button enter = primaryButton("ENTER FESTIVAL");
         enter.setOnClickListener(view -> render("ARCADE"));
         copy.addView(enter, new LinearLayout.LayoutParams(dp(190), dp(43)));
+        Button intro = smallActionButton("WATCH FESTIVAL INTRO");
+        intro.setOnClickListener(view -> launchCutscene());
+        LinearLayout.LayoutParams introParams = new LinearLayout.LayoutParams(dp(190), dp(36));
+        introParams.topMargin = dp(7);
+        copy.addView(intro, introParams);
 
         LinearLayout side = new LinearLayout(this);
         side.setOrientation(LinearLayout.VERTICAL);
@@ -469,6 +475,42 @@ public final class FestivalHubActivity extends Activity {
     }
 
 
+
+    private View buildCinematicsPage() {
+        LinearLayout page = pageColumn();
+        page.addView(text("CINEMATICS", 27, COLOR_TEXT, true));
+        page.addView(text("FESTIVAL INTRO  /  ORIGINAL ANIMATED SEQUENCE", 9, COLOR_AQUA, true));
+        FrameLayout preview = new FrameLayout(this);
+        preview.setBackground(shape(0xff102c37, COLOR_PANEL_EDGE, dp(1), dp(15)));
+        preview.setClipToOutline(true);
+        preview.addView(new FestivalArtworkView(), new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        LinearLayout.LayoutParams previewParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f);
+        previewParams.topMargin = dp(9);
+        page.addView(preview, previewParams);
+        TextView description = text(
+            "A short animated festival opener with moving camera framing, a coastal road, " +
+            "a car reveal, title cards and fade transitions. It is an original 2D cinematic " +
+            "sequence; in-race 3D story cutscenes are not connected to the simulator yet.",
+            9, COLOR_MUTED, false);
+        LinearLayout.LayoutParams descriptionParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        descriptionParams.topMargin = dp(8);
+        page.addView(description, descriptionParams);
+        Button play = primaryButton("PLAY FESTIVAL INTRO");
+        play.setOnClickListener(view -> launchCutscene());
+        LinearLayout.LayoutParams playParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(42));
+        playParams.topMargin = dp(8);
+        page.addView(play, playParams);
+        return page;
+    }
+
+    private void launchCutscene() {
+        startActivity(new Intent(this, FestivalCutsceneActivity.class));
+    }
+
     private View buildActivitiesPage() {
         LinearLayout page = pageColumn();
         page.addView(text("FESTIVAL ACTIVITIES", 27, COLOR_TEXT, true));
@@ -492,7 +534,21 @@ public final class FestivalHubActivity extends Activity {
             {"PRECISION DRIVE", "Focus on smooth steering and clean corner exits.",
                 "road/festival-island", "CLEAN LINE"},
             {"OPEN PRACTICE", "Choose an installed circuit for a standard practice session.",
-                "", "FREE PRACTICE"}
+                "", "FREE PRACTICE"},
+            {"DRIFT PRACTICE", "Work on smooth slides and controlled corner exits.",
+                "road/festival-island", "CAR CONTROL"},
+            {"ENDURANCE RUN", "Settle into a longer session and keep your pace consistent.",
+                "road/festival-island", "LONG RUN"},
+            {"WET-WEATHER", "Practice smooth inputs on a lower-grip circuit session.",
+                "road/festival-island", "LOW GRIP"},
+            {"NIGHT SESSION", "Take a late-session run under the island evening sky.",
+                "road/festival-island", "AFTER DARK"},
+            {"SPRINT CIRCUIT", "Push for a quick run through a compact lap session.",
+                "road/festival-island", "SPRINT"},
+            {"RIVAL GHOST", "Set a reference lap and compare your next attempt.",
+                "road/festival-island", "PERSONAL BEST"},
+            {"PHOTO TOUR", "Drive a clean showcase lap and capture your favourite angles.",
+                "road/festival-island", "SHOWCASE"}
         };
         ScrollView scroll = new ScrollView(this);
         LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
@@ -986,7 +1042,10 @@ public final class FestivalHubActivity extends Activity {
         controls.addView(text("ANIMATION PREVIEW", 8, COLOR_AQUA, true));
         addAnimationButton(controls, "IDLE", 0);
         addAnimationButton(controls, "WALK", 1);
+        addAnimationButton(controls, "RUN", 3);
         addAnimationButton(controls, "EXIT VEHICLE", 2);
+        addAnimationButton(controls, "LOOK AROUND", 4);
+        addAnimationButton(controls, "CELEBRATE", 5);
 
         TextView limitation = text(
             "This is a live 3D menu avatar preview. The on-foot world character, actual vehicle-exit control " +
@@ -1072,13 +1131,14 @@ public final class FestivalHubActivity extends Activity {
         content.addView(preview, previewParams);
 
         addPresetRow(content, selectedCar, "PAINT", "paint",
-            new String[] {"FACTORY", "MIDNIGHT BLUE", "CRIMSON", "SILVER", "GRAPHITE"});
+            new String[] {"FACTORY", "MIDNIGHT BLUE", "CRIMSON", "SILVER", "GRAPHITE",
+                "RACING GREEN", "SUNSET ORANGE", "PEARL WHITE", "BLACKOUT"});
         addPresetRow(content, selectedCar, "WHEELS", "wheels",
-            new String[] {"STOCK", "SPOKE", "RALLY", "SPORT"});
+            new String[] {"STOCK", "SPOKE", "RALLY", "SPORT", "MULTI-SPOKE", "FORGED"});
         addPresetRow(content, selectedCar, "WINDOW TINT", "tint",
             new String[] {"CLEAR", "LIGHT SMOKE", "DARK SMOKE"});
         addPresetRow(content, selectedCar, "SUSPENSION PRESET", "suspension",
-            new String[] {"ROAD", "SPORT", "TRACK"});
+            new String[] {"ROAD", "SPORT", "TRACK", "LOW RIDE", "RALLY HEIGHT"});
 
         TextView disclaimer = text(
             "These selections are saved per car and shown in the garage preview. The native vehicle mesh, " +
@@ -1105,6 +1165,10 @@ public final class FestivalHubActivity extends Activity {
             case "CRIMSON": return 0xffcc6666;
             case "SILVER": return 0xffd3dbe1;
             case "GRAPHITE": return 0xff737e88;
+            case "RACING GREEN": return 0xff5c9975;
+            case "SUNSET ORANGE": return 0xffe18b57;
+            case "PEARL WHITE": return 0xffe8ecef;
+            case "BLACKOUT": return 0xff34383e;
             default: return 0xffffffff;
         }
     }
@@ -1230,6 +1294,7 @@ public final class FestivalHubActivity extends Activity {
             image.setAdjustViewBounds(true);
             image.setContentDescription(car + " installed vehicle preview");
             image.setImageURI(Uri.fromFile(preview));
+            image.setColorFilter(paintColor(car), android.graphics.PorterDuff.Mode.MULTIPLY);
             media.addView(image, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
@@ -1494,7 +1559,7 @@ public final class FestivalHubActivity extends Activity {
     }
 
     private void moveFestivalTab(int direction) {
-        String[] tabs = {"HOME", "ARCADE", "ACTIVITIES", "SANDBOX", "GARAGE", "DEALERS", "MAP", "SETTINGS"};
+        String[] tabs = {"HOME", "ARCADE", "ACTIVITIES", "SANDBOX", "GARAGE", "DEALERS", "MAP", "CINEMATICS", "SETTINGS"};
         int current = 0;
         for (int i = 0; i < tabs.length; i++) {
             if (tabs[i].equals(currentPage)) {

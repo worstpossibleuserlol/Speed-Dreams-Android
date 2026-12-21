@@ -31,7 +31,7 @@ public final class CharacterPreviewView extends GLSurfaceView {
         avatarRenderer.setFemale("female".equalsIgnoreCase(gender));
     }
 
-    /** 0 = idle, 1 = walk preview, 2 = exit-vehicle preview. */
+    /** 0 idle, 1 walk, 2 exit vehicle, 3 run, 4 look around, 5 celebrate. */
     public void setAnimation(int animation) {
         avatarRenderer.setAnimation(animation);
     }
@@ -74,7 +74,7 @@ public final class CharacterPreviewView extends GLSurfaceView {
         private long startTime;
 
         void setFemale(boolean value) { female = value; }
-        void setAnimation(int value) { animation = Math.max(0, Math.min(2, value)); }
+        void setAnimation(int value) { animation = Math.max(0, Math.min(5, value)); }
 
         @Override
         public void onSurfaceCreated(javax.microedition.khronos.opengles.GL10 unused,
@@ -111,13 +111,35 @@ public final class CharacterPreviewView extends GLSurfaceView {
 
             float seconds = (System.nanoTime() - startTime) / 1_000_000_000.0f;
             int mode = animation;
-            float bob = mode == 0 ? (float) Math.sin(seconds * 2.2f) * 0.018f
-                : mode == 1 ? 0.025f + (float) Math.abs(Math.sin(seconds * 5.0f)) * 0.035f
-                : (float) Math.sin(seconds * 1.4f) * 0.012f;
-            float swing = mode == 1 ? (float) Math.sin(seconds * 5.0f) * 23.0f
-                : mode == 2 ? (float) Math.sin(seconds * 1.6f) * 18.0f
-                : (float) Math.sin(seconds * 2.0f) * 3.0f;
-            float torsoTurn = mode == 2 ? (float) Math.sin(seconds * 1.6f) * 10.0f : 0.0f;
+            float cycle = (float) Math.sin(seconds * (mode == 3 ? 9.0f : 5.0f));
+            float bob;
+            float swing;
+            float torsoTurn;
+            if (mode == 1) {
+                bob = 0.025f + (float) Math.abs(cycle) * 0.035f;
+                swing = cycle * 23.0f;
+                torsoTurn = 0.0f;
+            } else if (mode == 2) {
+                bob = (float) Math.sin(seconds * 1.6f) * 0.07f;
+                swing = (float) Math.sin(seconds * 1.6f) * 28.0f;
+                torsoTurn = (float) Math.sin(seconds * 1.6f) * 10.0f;
+            } else if (mode == 3) {
+                bob = 0.045f + (float) Math.abs(cycle) * 0.065f;
+                swing = cycle * 48.0f;
+                torsoTurn = (float) Math.sin(seconds * 4.5f) * 5.0f;
+            } else if (mode == 4) {
+                bob = (float) Math.sin(seconds * 2.0f) * 0.012f;
+                swing = (float) Math.sin(seconds * 1.2f) * 4.0f;
+                torsoTurn = (float) Math.sin(seconds * 1.15f) * 24.0f;
+            } else if (mode == 5) {
+                bob = 0.025f + (float) Math.abs(Math.sin(seconds * 4.0f)) * 0.055f;
+                swing = (float) Math.sin(seconds * 4.0f) * 34.0f;
+                torsoTurn = (float) Math.sin(seconds * 2.0f) * 7.0f;
+            } else {
+                bob = (float) Math.sin(seconds * 2.2f) * 0.018f;
+                swing = (float) Math.sin(seconds * 2.0f) * 3.0f;
+                torsoTurn = 0.0f;
+            }
             boolean isFemale = female;
 
             // Ground disc and a soft-edged stage marker.

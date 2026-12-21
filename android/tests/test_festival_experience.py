@@ -38,6 +38,10 @@ class FestivalExperienceTests(unittest.TestCase):
         self.assertIn('addAnimationButton(controls, "IDLE", 0)', self.hub)
         self.assertIn('addAnimationButton(controls, "WALK", 1)', self.hub)
         self.assertIn('addAnimationButton(controls, "EXIT VEHICLE", 2)', self.hub)
+        self.assertIn('addAnimationButton(controls, "RUN", 3)', self.hub)
+        self.assertIn('addAnimationButton(controls, "LOOK AROUND", 4)', self.hub)
+        self.assertIn('addAnimationButton(controls, "CELEBRATE", 5)', self.hub)
+        self.assertIn("Math.min(5, value)", self.preview)
 
     def test_vehicle_customizer_uses_black_fade_and_persists_presets(self):
         self.assertIn('case "CAR_CUSTOMIZE": content = buildCarCustomizationPage()', self.hub)
@@ -55,6 +59,13 @@ class FestivalExperienceTests(unittest.TestCase):
         self.assertIn('"COASTLINE RUN"', self.hub)
         self.assertIn('"PRECISION DRIVE"', self.hub)
         self.assertIn('"OPEN PRACTICE"', self.hub)
+        self.assertIn('"DRIFT PRACTICE"', self.hub)
+        self.assertIn('"ENDURANCE RUN"', self.hub)
+        self.assertIn('"WET-WEATHER"', self.hub)
+        self.assertIn('"NIGHT SESSION"', self.hub)
+        self.assertIn('"SPRINT CIRCUIT"', self.hub)
+        self.assertIn('"RIVAL GHOST"', self.hub)
+        self.assertIn('"PHOTO TOUR"', self.hub)
         self.assertIn("PREF_SELECTED_ACTIVITY", self.hub)
         self.assertIn('putString(PREF_SELECTED_TRACK, venue)', self.hub)
         self.assertIn("custom event scoring is not wired yet", self.hub)
@@ -63,10 +74,23 @@ class FestivalExperienceTests(unittest.TestCase):
         self.assertIn("nearMissLines()", self.dialogue)
         self.assertIn("marshalLines()", self.dialogue)
         self.assertIn("friendlyLines()", self.dialogue)
+        self.assertIn("annoyedLines()", self.dialogue)
+        self.assertIn("stepAsideLines()", self.dialogue)
+        self.assertIn("reportIncidentLines()", self.dialogue)
         self.assertIn("PEDESTRIANS ARE NOT SPAWNED IN THIS ENGINE YET", self.hub)
         self.assertIn("Dialogue is text-only", self.hub)
         self.assertNotIn("TTS", self.hub)
         self.assertNotIn("Coqui", self.hub)
+
+    def test_cinematic_activity_is_registered_and_launchable(self):
+        self.assertIn('case "CINEMATICS": content = buildCinematicsPage()', self.hub)
+        self.assertIn("launchCutscene()", self.hub)
+        self.assertIn('android:name="org.speed_dreams.android.FestivalCutsceneActivity"', 
+                      (ROOT / "android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8"))
+        cutscene = (JAVA / "FestivalCutsceneActivity.java").read_text(encoding="utf-8")
+        self.assertIn("postInvalidateOnAnimation()", cutscene)
+        self.assertIn("FESTIVAL ISLAND", cutscene)
+        self.assertIn("restart()", cutscene)
 
     def test_old_free_roam_limitation_is_preserved(self):
         self.assertIn("FREE-ROAM WORLD STREAMING: NOT YET AVAILABLE", self.hub)
