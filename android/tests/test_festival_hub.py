@@ -76,7 +76,7 @@ class FestivalHubTests(unittest.TestCase):
 
     def test_vehicle_track_shortcuts_do_not_claim_to_override_engine_setup(self):
         self.assertIn("remembered shortcut", self.hub)
-        self.assertIn("confirm the active car and track in Speed Dreams", self.hub)
+        self.assertIn("Confirm the active car and track in Speed Dreams", self.hub)
         self.assertIn("new Intent(this, SpeedDreamsActivity.class)", self.hub)
 
     def test_focus_interactions_are_controller_friendly_and_subtle(self):
