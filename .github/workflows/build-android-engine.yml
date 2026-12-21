@@ -20,6 +20,7 @@ on:
     paths:
       - .github/workflows/build-android-engine.yml
       - android/**
+      - tools/generate_festival_island.py
       - docs/ENGINE_SOURCE.md
       - engine/speed-dreams-code/**
       - vcpkg.json
