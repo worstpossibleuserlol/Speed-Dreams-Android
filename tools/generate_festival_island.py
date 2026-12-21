@@ -248,7 +248,7 @@ def build_road_mesh(route_samples):
     right_vertices: list[tuple[float, float, float]] = []
     for _, x, y, heading, z in route_samples:
         nx, ny = -math.sin(heading), math.cos(heading)
-        bank = 0.012
+        bank = 0.0
         left_vertices.append((x + nx * ROAD_WIDTH / 2.0, y + ny * ROAD_WIDTH / 2.0, z - bank * ROAD_WIDTH / 2.0 + 0.18))
         right_vertices.append((x - nx * ROAD_WIDTH / 2.0, y - ny * ROAD_WIDTH / 2.0, z + bank * ROAD_WIDTH / 2.0 + 0.18))
     vertices = []
@@ -560,13 +560,44 @@ def write_preview(path: Path, route_samples):
             if z > 0:
                 shade = int(9.0 * math.sin(x / 120.0) * math.cos(y / 140.0))
                 r, g, b = (max(0, min(255, c + shade)) for c in (r, g, b))
-            d = min(point_segment_distance(x, y, a, b)
-                    for a, b in zip(route_samples[:-1], route_samples[1:]))
-            if d < ROAD_WIDTH * 0.48:
-                r, g, b = 39, 43, 46
-            elif d < ROAD_WIDTH * 0.63:
-                r, g, b = 225, 222, 204
             pixels.extend((r, g, b))
+
+    def paint_disc(cx, cy, radius, rgb):
+        for oy in range(-radius, radius + 1):
+            for ox in range(-radius, radius + 1):
+                if ox * ox + oy * oy > radius * radius:
+                    continue
+                px, py = cx + ox, cy + oy
+                if 0 <= px < width and 0 <= py < height:
+                    offset = py * (width * 3 + 1) + 1 + px * 3
+                    pixels[offset:offset + 3] = bytes(rgb)
+
+    def paint_line(a, b, rgb, radius):
+        x0 = int(round((a[1] - xmin) / (xmax - xmin) * (width - 1)))
+        y0 = int(round((ymax - a[2]) / (ymax - ymin) * (height - 1)))
+        x1 = int(round((b[1] - xmin) / (xmax - xmin) * (width - 1)))
+        y1 = int(round((ymax - b[2]) / (ymax - ymin) * (height - 1)))
+        dx, dy = abs(x1 - x0), abs(y1 - y0)
+        sx = 1 if x0 < x1 else -1
+        sy = 1 if y0 < y1 else -1
+        error = dx - dy
+        while True:
+            paint_disc(x0, y0, radius, rgb)
+            if x0 == x1 and y0 == y1:
+                break
+            twice = 2 * error
+            if twice > -dy:
+                error -= dy
+                x0 += sx
+            if twice < dx:
+                error += dx
+                y0 += sy
+
+    # Draw the road as an overlay; the 3D model uses the same sampled route.
+    for a, b in zip(route_samples[:-1], route_samples[1:]):
+        paint_line(a, b, (218, 215, 197), 3)
+        paint_line(a, b, (39, 43, 46), 2)
+
     header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
     data = b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", header)
     data += png_chunk(b"IDAT", zlib.compress(bytes(pixels), level=8))
