@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; script-src 'self' 'unsafe-inline' file:; style-src 'self' 'unsafe-inline'; img-src 'self' file: data: blob:;">
+<title>Festival Character Preview</title>
+<style>
+html,body,#stage{width:100%;height:100%;margin:0;overflow:hidden;background:#091522;color:#eaf3f8;font-family:Arial,sans-serif}
+#stage{position:relative}
+canvas{display:block;width:100%;height:100%}
+#loading{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;color:#a8c0ce;font-size:12px;letter-spacing:2px;pointer-events:none}
+#caption{position:absolute;left:14px;right:14px;bottom:10px;text-align:center;color:#9cb4c4;font-size:10px;letter-spacing:1px;pointer-events:none;text-shadow:0 1px 5px #000}
+</style>
+</head>
+<body>
+<div id="stage"><div id="loading">LOADING COMMUNITY CHARACTER MODEL…</div><div id="caption">QUATERNius CC0 CHARACTER PREVIEW  /  OFFLINE 3D VIEW</div></div>
+<script src="js/three.min.js"></script>
+<script src="js/GLTFLoader.js"></script>
+<script src="js/SkeletonUtils.js"></script>
+<script>
+(function () {
+"use strict";
+const stage=document.getElementById("stage");
+const loading=document.getElementById("loading");
+const crowdMode=new URLSearchParams(window.location.search).get("mode")==="crowd";
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x0a1b29);
+scene.fog=new THREE.Fog(0x0a1b29,10,24);
+const camera=new THREE.PerspectiveCamera(36,1,0.08,80);
+camera.position.set(3.15,2.15,5.4);
+camera.lookAt(0,0.86,0);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:"high-performance"});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.75));
+renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+stage.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd7e9ff,0x26323b,1.65));
+const key=new THREE.DirectionalLight(0xffe7c8,2.1);
+key.position.set(-3.2,6,4.5);
+key.castShadow=true;
+key.shadow.mapSize.set(1024,1024);
+scene.add(key);
+const fill=new THREE.DirectionalLight(0x80b8d2,0.75);
+fill.position.set(4,3,-4);
+scene.add(fill);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(24,24),new THREE.MeshStandardMaterial({color:0x1b343f,roughness:0.94}));
+floor.rotation.x=-Math.PI/2;
+floor.receiveShadow=true;
+scene.add(floor);
+const disk=new THREE.Mesh(new THREE.CircleGeometry(1.25,48),new THREE.MeshBasicMaterial({color:0x284b58,transparent:true,opacity:0.72}));
+disk.rotation.x=-Math.PI/2;
+disk.position.y=0.012;
+scene.add(disk);
+const loader=new THREE.GLTFLoader();
+const modelCache={male:null,female:null};
+const modelLoading={male:false,female:false};
+const waiters={male:[],female:[]};
+const actors=[];
+let selectedActor=null;
+let selectedGender="male";
+let animationMode=0;
+let animationStarted=performance.now();
+let crowdReaction=0;
+let carGroup=null;
+let carDoor=null;
+let lastFrame=performance.now();
+
+function resize(){
+ const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);
+ renderer.setSize(w,h,false);
+ camera.aspect=w/h;
+ camera.updateProjectionMatrix();
+}
+window.addEventListener("resize",resize);
+resize();
+
+function loadModel(gender,callback){
+ if(modelCache[gender]){callback(modelCache[gender]);return;}
+ waiters[gender].push(callback);
+ if(modelLoading[gender])return;
+ modelLoading[gender]=true;
+ const filename=gender==="female"?"Superhero_Female_FullBody.gltf":"Superhero_Male_FullBody.gltf";
+ loader.load("characters/"+gender+"/"+filename,function(gltf){
+  modelCache[gender]=gltf;
+  modelLoading[gender]=false;
+  const list=waiters[gender].splice(0);
+  list.forEach(fn=>fn(gltf));
+ },undefined,function(error){
+  modelLoading[gender]=false;
+  loading.textContent="CHARACTER MODEL COULD NOT BE LOADED";
+  console.error("Character model load failed",error);
+ });
+}
+
+function makeClothing(root,height,minY){
+ const black=new THREE.MeshStandardMaterial({color:0x080a0e,roughness:0.91,metalness:0.0});
+ function garment(geometry,x,y,z){
+  const mesh=new THREE.Mesh(geometry,black);
+  mesh.position.set(x,y,z);
+  mesh.castShadow=true;
+  mesh.receiveShadow=true;
+  root.add(mesh);
+  return mesh;
+ }
+ const h=height;
+ // Layered black T-shirt over the Quaternius base torso.
+ garment(new THREE.CylinderGeometry(h*0.155,h*0.135,h*0.29,16,1),0,minY+h*0.735,0);
+ garment(new THREE.SphereGeometry(h*0.16,16,10),0,minY+h*0.866,0);
+ const sleeveL=garment(new THREE.CylinderGeometry(h*0.067,h*0.073,h*0.20,12),-h*0.185,minY+h*0.79,0);
+ const sleeveR=garment(new THREE.CylinderGeometry(h*0.073,h*0.067,h*0.20,12),h*0.185,minY+h*0.79,0);
+ sleeveL.rotation.z=-0.14;
+ sleeveR.rotation.z=0.14;
+ // Separate trouser legs leave the hands, head and footwear unobstructed.
+ garment(new THREE.CylinderGeometry(h*0.071,h*0.078,h*0.48,12),-h*0.075,minY+h*0.355,0);
+ garment(new THREE.CylinderGeometry(h*0.078,h*0.071,h*0.48,12),h*0.075,minY+h*0.355,0);
+}
+
+function createActor(gltf,gender,x,z,index){
+ const root=THREE.SkeletonUtils.clone(gltf.scene);
+ const bounds=new THREE.Box3().setFromObject(root);
+ const height=Math.max(0.5,bounds.max.y-bounds.min.y);
+ const scale=1.76/height;
+ const minY=bounds.min.y;
+ root.scale.setScalar(scale);
+ root.position.set(x,-minY*scale,z);
+ root.traverse(function(node){
+  if(node.isMesh||node.isSkinnedMesh){node.castShadow=true;node.receiveShadow=true;}
+ });
+ makeClothing(root,height,minY);
+ scene.add(root);
+ const bones={};
+ const base={};
+ const boneNames=["thigh_l","thigh_r","calf_l","calf_r","upperarm_l","upperarm_r","lowerarm_l","lowerarm_r","spine_01","spine_02","head","Head"];
+ boneNames.forEach(function(name){
+  const bone=root.getObjectByName(name);
+  if(bone){bones[name]=bone;base[name]=bone.quaternion.clone();}
+ });
+ const actor={root:root,bones:bones,base:base,gender:gender,index:index,
+  baseX:x,baseZ:z,phase:index*0.83,basePosition:root.position.clone(),exitStart:0};
+ actors.push(actor);
+ return actor;
+}
+
+function setPose(actor,seconds,mode){
+ Object.keys(actor.base).forEach(function(name){
+  actor.bones[name].quaternion.copy(actor.base[name]);
+ });
+ const b=actor.bones;
+ const speed=mode===3?9.1:5.6;
+ const cycle=Math.sin(seconds*speed+actor.phase);
+ const stride=mode===3?0.68:0.43;
+ if(mode===1||mode===3||crowdMode){
+  if(b.thigh_l)b.thigh_l.rotation.x+=cycle*stride;
+  if(b.thigh_r)b.thigh_r.rotation.x-=cycle*stride;
+  if(b.calf_l)b.calf_l.rotation.x+=Math.max(0,-cycle)*0.52;
+  if(b.calf_r)b.calf_r.rotation.x+=Math.max(0,cycle)*0.52;
+  if(b.upperarm_l)b.upperarm_l.rotation.x-=cycle*0.38;
+  if(b.upperarm_r)b.upperarm_r.rotation.x+=cycle*0.38;
+ } else if(mode===2){
+  const elapsed=Math.min(1,Math.max(0,(performance.now()-actor.exitStart)/2350));
+  const eased=elapsed*elapsed*(3-2*elapsed);
+  if(b.spine_01)b.spine_01.rotation.x+=Math.sin(eased*Math.PI)*0.28;
+  if(b.thigh_l)b.thigh_l.rotation.x+=Math.sin(eased*Math.PI)*0.38;
+  if(b.thigh_r)b.thigh_r.rotation.x-=Math.sin(eased*Math.PI)*0.24;
+  if(b.upperarm_l)b.upperarm_l.rotation.z-=Math.sin(eased*Math.PI)*0.34;
+  if(b.upperarm_r)b.upperarm_r.rotation.z+=Math.sin(eased*Math.PI)*0.34;
+  actor.root.position.x=actor.basePosition.x-0.38+eased*0.88;
+  actor.root.rotation.y=(1-eased)*-0.28;
+ } else if(mode===4){
+  if(b.head)b.head.rotation.y+=Math.sin(seconds*1.15)*0.34;
+  if(b.spine_01)b.spine_01.rotation.y+=Math.sin(seconds*0.8)*0.16;
+ } else if(mode===5){
+  if(b.upperarm_l)b.upperarm_l.rotation.z-=0.9+Math.sin(seconds*4)*0.12;
+  if(b.upperarm_r)b.upperarm_r.rotation.z+=0.9+Math.sin(seconds*4)*0.12;
+  if(b.spine_01)b.spine_01.rotation.x+=Math.sin(seconds*4)*0.08;
+ } else {
+  if(b.spine_01)b.spine_01.rotation.x+=Math.sin(seconds*2.1+actor.phase)*0.025;
+ }
+}
+
+function makeCar(){
+ const group=new THREE.Group();
+ const bodyMat=new THREE.MeshStandardMaterial({color:0xc5d3dc,metalness:0.52,roughness:0.32});
+ const glassMat=new THREE.MeshStandardMaterial({color:0x153447,metalness:0.15,roughness:0.12});
+ const rubber=new THREE.MeshStandardMaterial({color:0x07090c,roughness:0.95});
+ const body=new THREE.Mesh(new THREE.BoxGeometry(1.65,0.38,0.84),bodyMat);
+ body.position.y=0.46;body.castShadow=true;group.add(body);
+ const cabin=new THREE.Mesh(new THREE.BoxGeometry(0.86,0.38,0.70),glassMat);
+ cabin.position.set(-0.05,0.82,0);cabin.castShadow=true;group.add(cabin);
+ for(let x of [-0.53,0.54])for(let z of [-0.43,0.43]){
+  const wheel=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.22,0.13,16),rubber);
+  wheel.rotation.z=Math.PI/2;wheel.position.set(x,0.25,z);group.add(wheel);
+ }
+ carDoor=new THREE.Group();
+ const door=new THREE.Mesh(new THREE.BoxGeometry(0.68,0.34,0.06),bodyMat);
+ door.position.set(0.0,0.49,0.44);carDoor.add(door);
+ carDoor.position.set(-0.28,0.44,0.40);
+ group.add(carDoor);
+ group.position.set(-1.2,0,0.25);
+ group.visible=false;
+ scene.add(group);
+ return group;
+}
+carGroup=makeCar();
+
+function clearActors(){
+ actors.forEach(function(actor){scene.remove(actor.root);});
+ actors.length=0;
+ selectedActor=null;
+}
+function setCharacter(gender){
+ selectedGender=gender==="female"?"female":"male";
+ if(crowdMode)return;
+ clearActors();
+ loadModel(selectedGender,function(gltf){
+  if(crowdMode)return;
+  selectedActor=createActor(gltf,selectedGender,0.25,0,0);
+  selectedActor.basePosition=selectedActor.root.position.clone();
+  setAnimation(animationMode);
+  loading.style.display="none";
+  document.getElementById("caption").textContent="QUATERNIUS CC0 RIGGED CHARACTER  /  BLACK T-SHIRT + BLACK TROUSERS";
+ });
+}
+function setAnimation(mode){
+ animationMode=Math.max(0,Math.min(5,Number(mode)||0));
+ animationStarted=performance.now();
+ if(selectedActor){selectedActor.exitStart=animationStarted;selectedActor.root.position.copy(selectedActor.basePosition);selectedActor.root.rotation.set(0,0,0);}
+ carGroup.visible=animationMode===2;
+ if(carDoor)carDoor.rotation.y=0;
+}
+function setReaction(mode){
+ crowdReaction=Math.max(0,Math.min(3,Number(mode)||0));
+ if(crowdReaction===0){
+  actors.forEach(function(a){a.root.position.x=a.baseX;a.root.position.z=a.baseZ;});
+  return;
+ }
+ actors.forEach(function(a,i){
+  if(crowdReaction===1){
+   const side=(i%2===0)?-1:1;
+   a.root.position.x=a.baseX+side*0.36;
+   a.root.position.z=a.baseZ+side*0.22;
+  }else if(crowdReaction===2){
+   a.root.position.x=a.baseX;
+   a.root.position.z=a.baseZ;
+  }else{
+   a.root.position.x=a.baseX+(i===0?0.12:0);
+  }
+ });
+}
+function startCrowd(){
+ clearActors();
+ loading.style.display="block";
+ loading.textContent="SETTING UP THE FESTIVAL CROWD…";
+ const plan=[
+  ["male",-2.25,-0.92],["female",-1.35,-1.02],["male",-0.42,-0.96],
+  ["female",0.54,-1.02],["male",1.42,-0.94],["female",2.26,-1.03]
+ ];
+ let count=0;
+ plan.forEach(function(entry,i){
+  loadModel(entry[0],function(gltf){
+   createActor(gltf,entry[0],entry[1],entry[2],i);
+   count++;
+   if(count===plan.length){
+    loading.style.display="none";
+    document.getElementById("caption").textContent="FESTIVAL CROWD PREVIEW  /  NON-CONTACT REACTIONS";
+   }
+  });
+ });
+}
+if(crowdMode){
+ camera.position.set(4.5,3.0,6.9);
+ camera.lookAt(0,0.85,0);
+ const road=new THREE.Mesh(new THREE.PlaneGeometry(9.8,2.2),new THREE.MeshStandardMaterial({color:0x222b32,roughness:0.91}));
+ road.rotation.x=-Math.PI/2;road.position.set(0,0.018,0.08);scene.add(road);
+ const curbMat=new THREE.MeshStandardMaterial({color:0x89979b,roughness:0.95});
+ [-1.15,1.3].forEach(function(z){
+  const curb=new THREE.Mesh(new THREE.BoxGeometry(10,0.08,0.13),curbMat);
+  curb.position.set(0,0.05,z);scene.add(curb);
+ });
+ for(let i=-4;i<=4;i++){
+  const dash=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.012,0.045),new THREE.MeshBasicMaterial({color:0xc8d0cc}));
+  dash.position.set(i*1.0,0.031,0.08);scene.add(dash);
+ }
+ carGroup.position.set(-3.2,0,0.05);carGroup.visible=true;
+ startCrowd();
+}else{
+ const podium=new THREE.Mesh(new THREE.CylinderGeometry(0.85,0.88,0.08,48),new THREE.MeshStandardMaterial({color:0x203d4c,roughness:0.68}));
+ podium.position.y=0.04;scene.add(podium);
+ const carLabel=new THREE.Mesh(new THREE.BoxGeometry(0.03,0.03,0.03),new THREE.MeshBasicMaterial({color:0x152c3d}));
+ setCharacter("male");
+}
+
+window.FestivalPreview={
+ setCharacter:setCharacter,
+ setAnimation:setAnimation,
+ setReaction:setReaction
+};
+
+function animate(now){
+ requestAnimationFrame(animate);
+ const seconds=(now-animationStarted)/1000;
+ if(selectedActor){
+  setPose(selectedActor,seconds,animationMode);
+  if(animationMode===2&&carDoor){
+   const t=Math.min(1,Math.max(0,(now-animationStarted)/1700));
+   carDoor.rotation.y=-0.88*(t*t*(3-2*t));
+  }
+ }
+ actors.forEach(function(actor){
+  if(crowdMode){
+   const mode=crowdReaction===1?3:(crowdReaction===0?1:4);
+   setPose(actor,now/1000,mode);
+   if(crowdReaction===1){
+    const phase=(now/1000+actor.phase)%4;
+    actor.root.position.z=actor.baseZ+(phase<2?0.17:0.22);
+   }
+   if(crowdReaction===2){
+    const bone=actor.bones.upperarm_l;
+    if(bone)bone.rotation.z=-0.7+Math.sin(now/400+actor.phase)*0.08;
+   }
+   if(crowdReaction===3&&actor.index===0){
+    const bone=actor.bones.upperarm_r;
+    if(bone)bone.rotation.z=1.15+Math.sin(now/350)*0.12;
+   }
+  }
+ });
+ if(crowdMode&&carGroup){
+  const travel=((now/1000)*0.38)%6.4;
+  carGroup.position.x=-3.2+travel;
+  carGroup.position.z=0.05;
+ }
+ renderer.render(scene,camera);
+}
+requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>

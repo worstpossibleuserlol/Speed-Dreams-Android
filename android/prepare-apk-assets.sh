@@ -89,6 +89,10 @@ for material in manifest["materials"]:
 print(f"Verified all {checked} staged material maps for 200 materials.")
 PY
 
+# Stage pinned CC0 male/female character models and the offline 3D preview runtime.
+python3 "${ROOT}/android/stage-festival-character-assets.py" \
+    --output-dir "${ROOT}/android/app/src/main/assets"
+
 echo "Staged $(find "${DATA_DEST}" -type f | wc -l) game-data files."
 python3 "${ROOT}/android/package-game-data-obb.py" \
     --data-dir "${DATA_DEST}" \

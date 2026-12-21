@@ -114,6 +114,10 @@ public final class FestivalHubActivity extends Activity {
     @Override
     protected void onDestroy() {
         stopDealerTicker();
+        if (characterPreviewView != null) {
+            characterPreviewView.release();
+            characterPreviewView = null;
+        }
         handler.removeCallbacksAndMessages(null);
         super.onDestroy();
     }
@@ -129,7 +133,7 @@ public final class FestivalHubActivity extends Activity {
     private void render(String pageName, boolean fadeIn) {
         stopDealerTicker();
         if (characterPreviewView != null) {
-            characterPreviewView.onPause();
+            characterPreviewView.release();
             characterPreviewView = null;
         }
         currentPage = pageName;
@@ -166,6 +170,7 @@ public final class FestivalHubActivity extends Activity {
             case "CUSTOMIZE": content = buildCustomizePage(); break;
             case "CHARACTER": content = buildCharacterPage(); break;
             case "CAR_CUSTOMIZE": content = buildCarCustomizationPage(); break;
+            case "CROWD": content = buildCrowdPage(); break;
             default: content = buildHomePage();
         }
         contentFrame.addView(content, new FrameLayout.LayoutParams(
@@ -220,7 +225,7 @@ public final class FestivalHubActivity extends Activity {
         LinearLayout tabs = new LinearLayout(this);
         tabs.setGravity(Gravity.CENTER_VERTICAL);
         tabs.setOrientation(LinearLayout.HORIZONTAL);
-        String[] names = {"HOME", "ARCADE", "ACTIVITIES", "SANDBOX", "GARAGE", "DEALERS", "MAP", "CINEMATICS", "SETTINGS"};
+        String[] names = {"HOME", "ARCADE", "ACTIVITIES", "SANDBOX", "CROWD", "GARAGE", "DEALERS", "MAP", "CINEMATICS", "SETTINGS"};
         for (String tab : names) {
             boolean selected = tab.equals(currentPage) ||
                 ("SETTINGS".equals(tab) && ("CUSTOMIZE".equals(currentPage) ||
@@ -548,7 +553,15 @@ public final class FestivalHubActivity extends Activity {
             {"RIVAL GHOST", "Set a reference lap and compare your next attempt.",
                 "road/festival-island", "PERSONAL BEST"},
             {"PHOTO TOUR", "Drive a clean showcase lap and capture your favourite angles.",
-                "road/festival-island", "SHOWCASE"}
+                "road/festival-island", "SHOWCASE"},
+            {"CONVOY CRUISE", "Keep a steady pace on a relaxed multi-lap circuit session.",
+                "road/festival-island", "STEADY PACE"},
+            {"PIT LANE PRACTICE", "Work on controlled entries and exits during a practice briefing.",
+                "road/festival-island", "PIT ENTRY"},
+            {"CLEAN LAP SERIES", "Focus on consistency across repeated clean-lap attempts.",
+                "road/festival-island", "CLEAN LAP"},
+            {"DUSK SHOWCASE", "Run the island circuit during the festival sunset presentation.",
+                "road/festival-island", "SUNSET RUN"}
         };
         ScrollView scroll = new ScrollView(this);
         LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
@@ -1211,6 +1224,93 @@ public final class FestivalHubActivity extends Activity {
         parent.addView(section, sectionParams);
     }
 
+
+    private View buildCrowdPage() {
+        LinearLayout page = pageColumn();
+        page.addView(text("FESTIVAL CROWD", 27, COLOR_TEXT, true));
+        page.addView(text("PEDESTRIAN AI PREVIEW  /  NON-CONTACT DEMONSTRATION",
+            9, COLOR_AQUA, true));
+
+        FrameLayout previewFrame = new FrameLayout(this);
+        previewFrame.setBackground(shape(0xff0b1b27, COLOR_PANEL_EDGE, dp(1), dp(15)));
+        characterPreviewView = new CharacterPreviewView(this);
+        characterPreviewView.setCrowdDemo(true);
+        previewFrame.addView(characterPreviewView, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        LinearLayout.LayoutParams previewParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f);
+        previewParams.topMargin = dp(8);
+        page.addView(previewFrame, previewParams);
+
+        TextView dialogue = text(
+            "Festival crowd is moving along the promenade. Choose a safe interaction preview.",
+            10, COLOR_TEXT, true);
+        LinearLayout.LayoutParams dialogueParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dialogueParams.topMargin = dp(7);
+        page.addView(dialogue, dialogueParams);
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams actionsParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(42));
+        actionsParams.topMargin = dp(6);
+        page.addView(actions, actionsParams);
+
+        Button reset = smallActionButton("RESET");
+        Button stepAside = smallActionButton("STEP ASIDE");
+        Button annoyed = smallActionButton("ANGRY REACTION");
+        Button report = smallActionButton("REPORT TO MARSHAL");
+        actions.addView(reset, new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.MATCH_PARENT, 0.75f));
+        LinearLayout.LayoutParams stepParams = new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.MATCH_PARENT, 1.0f);
+        stepParams.leftMargin = dp(5);
+        actions.addView(stepAside, stepParams);
+        LinearLayout.LayoutParams annoyedParams = new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.MATCH_PARENT, 1.1f);
+        annoyedParams.leftMargin = dp(5);
+        actions.addView(annoyed, annoyedParams);
+        LinearLayout.LayoutParams reportParams = new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.MATCH_PARENT, 1.15f);
+        reportParams.leftMargin = dp(5);
+        actions.addView(report, reportParams);
+
+        reset.setOnClickListener(view -> {
+            if (characterPreviewView != null) characterPreviewView.setReaction(0);
+            dialogue.setText("The crowd returns to its normal promenade walk.");
+        });
+        stepAside.setOnClickListener(view -> {
+            if (characterPreviewView != null) characterPreviewView.setReaction(1);
+            String[] lines = FestivalDialogue.stepAsideLines();
+            dialogue.setText(lines[new Random().nextInt(lines.length)]);
+        });
+        annoyed.setOnClickListener(view -> {
+            if (characterPreviewView != null) characterPreviewView.setReaction(2);
+            String[] lines = FestivalDialogue.annoyedLines();
+            dialogue.setText(lines[new Random().nextInt(lines.length)]);
+        });
+        report.setOnClickListener(view -> {
+            if (characterPreviewView != null) characterPreviewView.setReaction(3);
+            String[] lines = FestivalDialogue.reportIncidentLines();
+            dialogue.setText(lines[new Random().nextInt(lines.length)]);
+        });
+
+        TextView limitation = text(
+            "This scene uses third-party rigged characters in a separate 3D preview. " +
+            "It is not connected to the race physics or live island traffic. People move away, " +
+            "react verbally to a close pass, or notify a marshal. No contact, injury, takedown " +
+            "or carjacking behaviour is simulated. Dialogue is text-only until real voice actors " +
+            "and redistributable recordings are available.",
+            8, COLOR_MUTED, false);
+        LinearLayout.LayoutParams limitationParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        limitationParams.topMargin = dp(6);
+        page.addView(limitation, limitationParams);
+        return page;
+    }
+
     private View buildMapPage() {
         LinearLayout page = pageColumn();
         page.addView(text("WORLD MAP", 27, COLOR_TEXT, true));
@@ -1559,7 +1659,7 @@ public final class FestivalHubActivity extends Activity {
     }
 
     private void moveFestivalTab(int direction) {
-        String[] tabs = {"HOME", "ARCADE", "ACTIVITIES", "SANDBOX", "GARAGE", "DEALERS", "MAP", "CINEMATICS", "SETTINGS"};
+        String[] tabs = {"HOME", "ARCADE", "ACTIVITIES", "SANDBOX", "CROWD", "GARAGE", "DEALERS", "MAP", "CINEMATICS", "SETTINGS"};
         int current = 0;
         for (int i = 0; i < tabs.length; i++) {
             if (tabs[i].equals(currentPage)) {

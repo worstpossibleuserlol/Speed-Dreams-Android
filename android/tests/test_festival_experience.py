@@ -23,25 +23,29 @@ class FestivalExperienceTests(unittest.TestCase):
         self.assertIn('PREF_CHARACTER_GENDER = "character_gender"', self.hub)
         self.assertIn('putString(PREF_CHARACTER_GENDER, "male")', self.hub)
 
-    def test_both_character_options_share_fixed_black_outfit(self):
+    def test_both_character_options_use_black_clothing_overlays(self):
         self.assertIn('saveCharacterGender("male")', self.hub)
         self.assertIn('saveCharacterGender("female")', self.hub)
         self.assertIn("BLACK SHIRT + BLACK PANTS", self.hub)
-        self.assertIn('0xff090b0f', self.preview)
-        self.assertIn('0xff101216', self.preview)
+        html = (ROOT / "android/app/src/main/assets/character-preview.html").read_text(encoding="utf-8")
+        self.assertIn("0x080a0e", html)
+        self.assertIn("T-shirt", html)
 
-    def test_avatar_preview_is_real_opengl_view_with_preview_animations(self):
-        self.assertIn("extends GLSurfaceView", self.preview)
-        self.assertIn("GLES20.GL_DEPTH_TEST", self.preview)
-        self.assertIn("setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY)", self.preview)
-        self.assertIn("setAnimation(int animation)", self.preview)
-        self.assertIn('addAnimationButton(controls, "IDLE", 0)', self.hub)
-        self.assertIn('addAnimationButton(controls, "WALK", 1)', self.hub)
-        self.assertIn('addAnimationButton(controls, "EXIT VEHICLE", 2)', self.hub)
-        self.assertIn('addAnimationButton(controls, "RUN", 3)', self.hub)
-        self.assertIn('addAnimationButton(controls, "LOOK AROUND", 4)', self.hub)
-        self.assertIn('addAnimationButton(controls, "CELEBRATE", 5)', self.hub)
-        self.assertIn("Math.min(5, value)", self.preview)
+    def test_avatar_preview_uses_pinned_third_party_rigged_models(self):
+        html = (ROOT / "android/app/src/main/assets/character-preview.html").read_text(encoding="utf-8")
+        self.assertIn("extends WebView", self.preview)
+        self.assertIn("setAllowFileAccessFromFileURLs(true)", self.preview)
+        self.assertIn("setBlockNetworkLoads(true)", self.preview)
+        self.assertIn("file:///android_asset/character-preview.html", self.preview)
+        self.assertIn("setCrowdDemo(boolean enabled)", self.preview)
+        self.assertIn("setReaction(int value)", self.preview)
+        self.assertIn("THREE.GLTFLoader", html)
+        self.assertIn("THREE.SkeletonUtils.clone", html)
+        self.assertIn("Superhero_Male_FullBody.gltf", html)
+        self.assertIn("Superhero_Female_FullBody.gltf", html)
+        self.assertIn("setAnimation(int value)", self.preview)
+        for label in ("IDLE", "WALK", "EXIT VEHICLE", "RUN", "LOOK AROUND", "CELEBRATE"):
+            self.assertIn('"' + label + '"', self.hub)
 
     def test_vehicle_customizer_uses_black_fade_and_persists_presets(self):
         self.assertIn('case "CAR_CUSTOMIZE": content = buildCarCustomizationPage()', self.hub)
@@ -66,6 +70,10 @@ class FestivalExperienceTests(unittest.TestCase):
         self.assertIn('"SPRINT CIRCUIT"', self.hub)
         self.assertIn('"RIVAL GHOST"', self.hub)
         self.assertIn('"PHOTO TOUR"', self.hub)
+        self.assertIn('"CONVOY CRUISE"', self.hub)
+        self.assertIn('"PIT LANE PRACTICE"', self.hub)
+        self.assertIn('"CLEAN LAP SERIES"', self.hub)
+        self.assertIn('"DUSK SHOWCASE"', self.hub)
         self.assertIn("PREF_SELECTED_ACTIVITY", self.hub)
         self.assertIn('putString(PREF_SELECTED_TRACK, venue)', self.hub)
         self.assertIn("custom event scoring is not wired yet", self.hub)
@@ -82,6 +90,12 @@ class FestivalExperienceTests(unittest.TestCase):
         self.assertNotIn("TTS", self.hub)
         self.assertNotIn("Coqui", self.hub)
 
+    def test_asset_stager_is_invoked_before_apk_packaging(self):
+        prepare = (ROOT / "android/prepare-apk-assets.sh").read_text(encoding="utf-8")
+        self.assertIn("stage-festival-character-assets.py", prepare)
+        self.assertIn("android/app/src/main/assets", prepare)
+        self.assertIn("release()", self.hub)
+
     def test_cinematic_activity_is_registered_and_launchable(self):
         self.assertIn('case "CINEMATICS": content = buildCinematicsPage()', self.hub)
         self.assertIn("launchCutscene()", self.hub)
@@ -92,6 +106,15 @@ class FestivalExperienceTests(unittest.TestCase):
         self.assertIn("FESTIVAL ISLAND", cutscene)
         self.assertIn("drawFestivalCrowd(canvas, elapsed)", cutscene)
         self.assertIn("restart()", cutscene)
+
+    def test_crowd_page_uses_safe_non_contact_reactions(self):
+        self.assertIn('case "CROWD": content = buildCrowdPage()', self.hub)
+        self.assertIn("setCrowdDemo(true)", self.hub)
+        self.assertIn("setReaction(1)", self.hub)
+        self.assertIn("setReaction(2)", self.hub)
+        self.assertIn("setReaction(3)", self.hub)
+        self.assertIn("No contact, injury, takedown", self.hub)
+        self.assertIn("no synthetic AI voice", self.hub.lower())
 
     def test_old_free_roam_limitation_is_preserved(self):
         self.assertIn("FREE-ROAM WORLD STREAMING: NOT YET AVAILABLE", self.hub)
