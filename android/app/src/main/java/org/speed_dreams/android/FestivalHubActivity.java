@@ -46,6 +46,8 @@ public final class FestivalHubActivity extends Activity {
     private static final String PREFS = "speed_dreams_festival";
     private static final String PREF_SELECTED_CAR = "selected_car";
     private static final String PREF_SELECTED_TRACK = "selected_arcade_track";
+    private static final String PREF_CHARACTER_GENDER = "character_gender";
+    private static final String PREF_SELECTED_ACTIVITY = "selected_festival_activity";
     private static final int COLOR_BG = 0xff07111c;
     private static final int COLOR_PANEL = 0xe6122130;
     private static final int COLOR_PANEL_EDGE = 0xff294257;
@@ -68,6 +70,7 @@ public final class FestivalHubActivity extends Activity {
     private TextView dealerCountdown;
     private TextView selectionStatus;
     private Runnable dealerTicker;
+    private CharacterPreviewView characterPreviewView;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -81,6 +84,8 @@ public final class FestivalHubActivity extends Activity {
             View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
         );
         preferences = getSharedPreferences(PREFS, MODE_PRIVATE);
+        if (!preferences.contains(PREF_CHARACTER_GENDER))
+            preferences.edit().putString(PREF_CHARACTER_GENDER, "male").apply();
         File data = new File(getFilesDir(), "speed-dreams-data");
         // Speed Dreams registers car models from cars/models and tracks from
         // tracks/<category>/<track>, not from the category/root folders.
@@ -92,6 +97,8 @@ public final class FestivalHubActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (characterPreviewView != null)
+            characterPreviewView.onResume();
         if ("DEALERS".equals(currentPage))
             startDealerTicker();
     }
@@ -99,6 +106,8 @@ public final class FestivalHubActivity extends Activity {
     @Override
     protected void onPause() {
         stopDealerTicker();
+        if (characterPreviewView != null)
+            characterPreviewView.onPause();
         super.onPause();
     }
 
@@ -114,9 +123,18 @@ public final class FestivalHubActivity extends Activity {
     }
 
     private void render(String pageName) {
+        render(pageName, false);
+    }
+
+    private void render(String pageName, boolean fadeIn) {
         stopDealerTicker();
+        if (characterPreviewView != null) {
+            characterPreviewView.onPause();
+            characterPreviewView = null;
+        }
         currentPage = pageName;
         FrameLayout root = new FrameLayout(this);
+        root.setAlpha(fadeIn ? 0.0f : 1.0f);
         root.setBackgroundColor(COLOR_BG);
 
         LinearLayout page = new LinearLayout(this);
@@ -142,14 +160,38 @@ public final class FestivalHubActivity extends Activity {
             case "GARAGE": content = buildGaragePage(); break;
             case "DEALERS": content = buildDealersPage(); break;
             case "MAP": content = buildMapPage(); break;
+            case "ACTIVITIES": content = buildActivitiesPage(); break;
+            case "SETTINGS": content = buildSettingsPage(); break;
+            case "CUSTOMIZE": content = buildCustomizePage(); break;
+            case "CHARACTER": content = buildCharacterPage(); break;
+            case "CAR_CUSTOMIZE": content = buildCarCustomizationPage(); break;
             default: content = buildHomePage();
         }
         contentFrame.addView(content, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
+        if (fadeIn)
+            root.animate().alpha(1.0f).setDuration(360L).start();
         if ("DEALERS".equals(pageName))
             startDealerTicker();
+    }
+
+    /** Fade through black before changing festival scenes. */
+    private void transitionToPage(String pageName) {
+        View content = findViewById(android.R.id.content);
+        if (!(content instanceof FrameLayout)) {
+            render(pageName, true);
+            return;
+        }
+        FrameLayout host = (FrameLayout) content;
+        View blackout = new View(this);
+        blackout.setBackgroundColor(Color.BLACK);
+        blackout.setAlpha(0.0f);
+        host.addView(blackout, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        blackout.animate().alpha(1.0f).setDuration(240L)
+            .withEndAction(() -> render(pageName, true)).start();
     }
 
     private View buildHeader() {
@@ -177,12 +219,15 @@ public final class FestivalHubActivity extends Activity {
         LinearLayout tabs = new LinearLayout(this);
         tabs.setGravity(Gravity.CENTER_VERTICAL);
         tabs.setOrientation(LinearLayout.HORIZONTAL);
-        String[] names = {"HOME", "ARCADE", "SANDBOX", "GARAGE", "DEALERS", "MAP"};
+        String[] names = {"HOME", "ARCADE", "ACTIVITIES", "SANDBOX", "GARAGE", "DEALERS", "MAP", "SETTINGS"};
         for (String tab : names) {
-            Button button = navButton(tab, tab.equals(currentPage));
+            boolean selected = tab.equals(currentPage) ||
+                ("SETTINGS".equals(tab) && ("CUSTOMIZE".equals(currentPage) ||
+                 "CHARACTER".equals(currentPage) || "CAR_CUSTOMIZE".equals(currentPage)));
+            Button button = navButton(tab, selected);
             button.setOnClickListener(view -> render(tab));
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                dp(72), dp(36));
+                dp(82), dp(36));
             params.leftMargin = dp(4);
             tabs.addView(button, params);
         }
@@ -265,9 +310,15 @@ public final class FestivalHubActivity extends Activity {
         LinearLayout.LayoutParams sandboxParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f);
         sandboxParams.topMargin = dp(10);
-        side.addView(modeCard("02  /  TERRAIN", "COAST + HIGHLANDS",
-            "A real 3D relief island and a 4.5 km elevation circuit.", "VIEW TERRAIN",
-            () -> render("MAP")), sandboxParams);
+        side.addView(modeCard("02  /  EVENTS", "FESTIVAL ACTIVITIES",
+            "Time attack, hill climb, precision and practice briefings.", "VIEW ACTIVITIES",
+            () -> render("ACTIVITIES")), sandboxParams);
+        LinearLayout.LayoutParams terrainParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f);
+        terrainParams.topMargin = dp(8);
+        side.addView(modeCard("03  /  TERRAIN", "COAST + HIGHLANDS",
+            "A textured relief island with a 4.5 km elevation circuit.", "VIEW TERRAIN",
+            () -> render("SANDBOX")), terrainParams);
 
         LinearLayout footer = new LinearLayout(this);
         footer.setOrientation(LinearLayout.HORIZONTAL);
@@ -417,6 +468,109 @@ public final class FestivalHubActivity extends Activity {
         render("ARCADE");
     }
 
+
+    private View buildActivitiesPage() {
+        LinearLayout page = pageColumn();
+        page.addView(text("FESTIVAL ACTIVITIES", 27, COLOR_TEXT, true));
+        page.addView(text("EVENT BOARD  /  CHOOSE A BRIEFING", 9, COLOR_AQUA, true));
+        TextView note = text(
+            "Choose an event brief and venue. The current engine opens its native race setup; " +
+            "custom event scoring and free-roam triggers are not injected yet.",
+            9, COLOR_MUTED, false);
+        LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        noteParams.topMargin = dp(5);
+        page.addView(note, noteParams);
+
+        final String[][] activities = {
+            {"TIME ATTACK", "Chase a clean-lap target and improve your personal best.",
+                "road/festival-island", "LAP TIME"},
+            {"HIGHLAND CLIMB", "Follow the island's rising road profile through the hills.",
+                "road/festival-island", "ELEVATION"},
+            {"COASTLINE RUN", "Build consistency through a flowing circuit session.",
+                "road/festival-island", "CONSISTENCY"},
+            {"PRECISION DRIVE", "Focus on smooth steering and clean corner exits.",
+                "road/festival-island", "CLEAN LINE"},
+            {"OPEN PRACTICE", "Choose an installed circuit for a standard practice session.",
+                "", "FREE PRACTICE"}
+        };
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f);
+        scrollParams.topMargin = dp(8);
+        page.addView(scroll, scrollParams);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(list);
+
+        String selectedActivity = preferences.getString(PREF_SELECTED_ACTIVITY, "");
+        List<String> installedTracks = listInstalledTracks();
+        for (int i = 0; i < activities.length; i++) {
+            final int activityIndex = i;
+            String[] activity = activities[i];
+            LinearLayout card = cardColumn();
+            card.setPadding(dp(14), dp(9), dp(14), dp(9));
+            card.addView(text(String.format("%02d  /  %s", i + 1, activity[3]),
+                8, COLOR_AQUA, true));
+            TextView title = text(activity[0], 16, COLOR_TEXT, true);
+            LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            titleParams.topMargin = dp(3);
+            card.addView(title, titleParams);
+            TextView description = text(activity[1], 9, COLOR_MUTED, false);
+            LinearLayout.LayoutParams descriptionParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            descriptionParams.topMargin = dp(3);
+            card.addView(description, descriptionParams);
+            Button start = smallActionButton(
+                activity[0].equals(selectedActivity) ? "SELECTED  /  OPEN SIMULATOR" : "SELECT ACTIVITY");
+            start.setEnabled(!installedTracks.isEmpty());
+            start.setOnClickListener(view -> startFestivalActivity(activityIndex, activities));
+            LinearLayout.LayoutParams startParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(34));
+            startParams.topMargin = dp(7);
+            card.addView(start, startParams);
+            LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            cardParams.bottomMargin = dp(7);
+            list.addView(card, cardParams);
+        }
+
+        LinearLayout briefing = cardColumn();
+        briefing.addView(text("FESTIVAL RADIO  /  MARSHAL", 8, COLOR_AQUA, true));
+        briefing.addView(text("\"" + FestivalDialogue.marshalLines()[0] + "\"",
+            12, COLOR_TEXT, true));
+        TextView dialogueStatus = text(
+            "Dialogue is text-only for now. No synthetic AI voice or unlicensed recordings are used.",
+            8, COLOR_MUTED, false);
+        LinearLayout.LayoutParams dialogueParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dialogueParams.topMargin = dp(4);
+        briefing.addView(dialogueStatus, dialogueParams);
+        LinearLayout.LayoutParams briefingParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        briefingParams.topMargin = dp(6);
+        page.addView(briefing, briefingParams);
+        return page;
+    }
+
+    private void startFestivalActivity(int index, String[][] activities) {
+        List<String> tracks = listInstalledTracks();
+        if (tracks.isEmpty()) {
+            Toast.makeText(this, "Install at least one valid track first.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        String preferredTrack = activities[index][2];
+        String venue = tracks.contains(preferredTrack) ? preferredTrack : tracks.get(0);
+        preferences.edit()
+            .putString(PREF_SELECTED_ACTIVITY, activities[index][0])
+            .putString(PREF_SELECTED_TRACK, venue)
+            .apply();
+        launchSimulator(
+            activities[index][0] + " briefing saved for " + venue +
+            ". The native race setup opens next; custom event scoring is not wired yet.");
+    }
+
     private View buildSandboxPage() {
         LinearLayout page = pageColumn();
         page.addView(text("SANDBOX", 27, COLOR_TEXT, true));
@@ -482,6 +636,14 @@ public final class FestivalHubActivity extends Activity {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         unavailableParams.topMargin = dp(10);
         details.addView(unavailable, unavailableParams);
+        TextView crowdStatus = text(
+            "PEDESTRIANS ARE NOT SPAWNED IN THIS ENGINE YET. Non-graphic dialogue lines are prepared, " +
+            "but live crowd AI and collision reactions need an on-foot world simulation.",
+            8, COLOR_MUTED, false);
+        LinearLayout.LayoutParams crowdParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        crowdParams.topMargin = dp(7);
+        details.addView(crowdStatus, crowdParams);
         return page;
     }
 
@@ -547,6 +709,12 @@ public final class FestivalHubActivity extends Activity {
             ViewGroup.LayoutParams.MATCH_PARENT, dp(42));
         openParams.topMargin = dp(8);
         page.addView(open, openParams);
+        Button customize = primaryButton("CUSTOMIZE SELECTED VEHICLE");
+        customize.setOnClickListener(view -> openCarCustomization());
+        LinearLayout.LayoutParams customizeParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(40));
+        customizeParams.topMargin = dp(6);
+        page.addView(customize, customizeParams);
         return page;
     }
 
@@ -695,6 +863,288 @@ public final class FestivalHubActivity extends Activity {
         dealerCountdown.setText(String.format(
             java.util.Locale.US, "NEXT STOCK REFRESH  /  %02d:%02d:%02d",
             hours, minutes, secs));
+    }
+
+
+    private View buildSettingsPage() {
+        LinearLayout page = pageColumn();
+        page.addView(text("SETTINGS", 27, COLOR_TEXT, true));
+        page.addView(text("PROFILE  /  CUSTOMIZATION  /  PREFERENCES", 9, COLOR_AQUA, true));
+        TextView profile = text(
+            "PLAYER CHARACTER: " + preferences.getString(PREF_CHARACTER_GENDER, "male").toUpperCase() +
+            "  /  BLACK SHIRT  /  BLACK PANTS",
+            10, COLOR_TEXT, true);
+        LinearLayout.LayoutParams profileParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        profileParams.topMargin = dp(8);
+        page.addView(profile, profileParams);
+        Button customize = primaryButton("OPEN CUSTOMIZE");
+        customize.setOnClickListener(view -> render("CUSTOMIZE"));
+        LinearLayout.LayoutParams customizeParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
+        customizeParams.topMargin = dp(10);
+        page.addView(customize, customizeParams);
+        page.addView(infoCard("DISPLAY & CONTROLS",
+            "Graphics, audio, steering and gamepad settings remain in the simulator's native settings."));
+        return page;
+    }
+
+    private View buildCustomizePage() {
+        LinearLayout page = pageColumn();
+        page.addView(text("CUSTOMIZE", 27, COLOR_TEXT, true));
+        page.addView(text("MAKE THE FESTIVAL DRIVER YOURS", 9, COLOR_AQUA, true));
+
+        LinearLayout character = cardColumn();
+        character.addView(text("CHARACTER", 16, COLOR_TEXT, true));
+        character.addView(text(
+            "Choose the male or female character preview. Both wear a black shirt and black pants.",
+            9, COLOR_MUTED, false));
+        Button openCharacter = primaryButton("CUSTOMIZE CHARACTER");
+        openCharacter.setOnClickListener(view -> render("CHARACTER"));
+        LinearLayout.LayoutParams characterButtonParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(40));
+        characterButtonParams.topMargin = dp(8);
+        character.addView(openCharacter, characterButtonParams);
+        LinearLayout.LayoutParams characterParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        characterParams.topMargin = dp(10);
+        page.addView(character, characterParams);
+
+        LinearLayout vehicle = cardColumn();
+        vehicle.addView(text("VEHICLE APPEARANCE", 16, COLOR_TEXT, true));
+        vehicle.addView(text("Save appearance presets for an installed garage vehicle.",
+            9, COLOR_MUTED, false));
+        Button openVehicle = primaryButton("CUSTOMIZE VEHICLE");
+        openVehicle.setOnClickListener(view -> openCarCustomization());
+        LinearLayout.LayoutParams vehicleButtonParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(40));
+        vehicleButtonParams.topMargin = dp(8);
+        vehicle.addView(openVehicle, vehicleButtonParams);
+        LinearLayout.LayoutParams vehicleParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        vehicleParams.topMargin = dp(8);
+        page.addView(vehicle, vehicleParams);
+        return page;
+    }
+
+    private View buildCharacterPage() {
+        LinearLayout page = pageColumn();
+        page.addView(text("CHARACTER", 27, COLOR_TEXT, true));
+        page.addView(text("PLAYER CUSTOMIZATION  /  DEFAULT: MALE", 9, COLOR_AQUA, true));
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams bodyParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f);
+        bodyParams.topMargin = dp(8);
+        page.addView(body, bodyParams);
+
+        FrameLayout previewFrame = new FrameLayout(this);
+        previewFrame.setBackground(shape(0xff0b1b27, COLOR_PANEL_EDGE, dp(1), dp(15)));
+        characterPreviewView = new CharacterPreviewView(this);
+        characterPreviewView.setCharacter(preferences.getString(PREF_CHARACTER_GENDER, "male"));
+        characterPreviewView.setAnimation(0);
+        previewFrame.addView(characterPreviewView, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        body.addView(previewFrame, new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.MATCH_PARENT, 1.0f));
+
+        LinearLayout controls = cardColumn();
+        LinearLayout.LayoutParams controlsParams = new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.MATCH_PARENT, 1.0f);
+        controlsParams.leftMargin = dp(10);
+        body.addView(controls, controlsParams);
+        String selectedGender = preferences.getString(PREF_CHARACTER_GENDER, "male");
+        controls.addView(text("MODEL", 8, COLOR_AQUA, true));
+
+        LinearLayout genderRow = new LinearLayout(this);
+        genderRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button male = smallActionButton("MALE");
+        Button female = smallActionButton("FEMALE");
+        boolean maleSelected = "male".equals(selectedGender);
+        male.setTextColor(maleSelected ? Color.WHITE : COLOR_MUTED);
+        female.setTextColor(maleSelected ? COLOR_MUTED : Color.WHITE);
+        male.setBackground(shape(maleSelected ? 0xff355568 : 0xff172a38,
+            COLOR_AQUA, dp(1), dp(7)));
+        female.setBackground(shape(maleSelected ? 0xff172a38 : 0xff355568,
+            COLOR_AQUA, dp(1), dp(7)));
+        male.setOnClickListener(view -> saveCharacterGender("male"));
+        female.setOnClickListener(view -> saveCharacterGender("female"));
+        genderRow.addView(male, new LinearLayout.LayoutParams(0, dp(38), 1.0f));
+        LinearLayout.LayoutParams femaleParams = new LinearLayout.LayoutParams(0, dp(38), 1.0f);
+        femaleParams.leftMargin = dp(6);
+        genderRow.addView(female, femaleParams);
+        LinearLayout.LayoutParams genderParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        genderParams.topMargin = dp(5);
+        controls.addView(genderRow, genderParams);
+
+        TextView outfit = text("OUTFIT  /  BLACK SHIRT + BLACK PANTS", 9, COLOR_TEXT, true);
+        LinearLayout.LayoutParams outfitParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        outfitParams.topMargin = dp(13);
+        controls.addView(outfit, outfitParams);
+        controls.addView(text("ANIMATION PREVIEW", 8, COLOR_AQUA, true));
+        addAnimationButton(controls, "IDLE", 0);
+        addAnimationButton(controls, "WALK", 1);
+        addAnimationButton(controls, "EXIT VEHICLE", 2);
+
+        TextView limitation = text(
+            "This is a live 3D menu avatar preview. The on-foot world character, actual vehicle-exit control " +
+            "and gameplay animation system are not connected to the racing engine yet.",
+            8, COLOR_MUTED, false);
+        LinearLayout.LayoutParams limitationParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        limitationParams.topMargin = dp(9);
+        controls.addView(limitation, limitationParams);
+        return page;
+    }
+
+    private void saveCharacterGender(String gender) {
+        preferences.edit().putString(PREF_CHARACTER_GENDER, gender).apply();
+        render("CHARACTER");
+    }
+
+    private void addAnimationButton(LinearLayout parent, String label, int animation) {
+        Button button = smallActionButton("PREVIEW  /  " + label);
+        button.setOnClickListener(view -> {
+            if (characterPreviewView != null)
+                characterPreviewView.setAnimation(animation);
+        });
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(34));
+        params.topMargin = dp(5);
+        parent.addView(button, params);
+    }
+
+    private void openCarCustomization() {
+        List<String> cars = listInstalledCars();
+        if (cars.isEmpty()) {
+            Toast.makeText(this, "No installed cars are available to customize.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        String selected = preferences.getString(PREF_SELECTED_CAR, "");
+        if (!cars.contains(selected))
+            preferences.edit().putString(PREF_SELECTED_CAR, cars.get(0)).apply();
+        transitionToPage("CAR_CUSTOMIZE");
+    }
+
+    private View buildCarCustomizationPage() {
+        LinearLayout page = pageColumn();
+        String selected = preferences.getString(PREF_SELECTED_CAR, "");
+        List<String> installed = listInstalledCars();
+        page.addView(text("VEHICLE CUSTOMIZATION", 25, COLOR_TEXT, true));
+        page.addView(text("GARAGE STUDIO  /  FADE TRANSITION", 9, COLOR_AQUA, true));
+        if (installed.isEmpty()) {
+            page.addView(infoCard("NO VEHICLE AVAILABLE",
+                "Install a valid cars/models package before opening the customizer."));
+            return page;
+        }
+        if (!installed.contains(selected)) selected = installed.get(0);
+        final String selectedCar = selected;
+        page.addView(text(selectedCar, 12, COLOR_TEXT, true));
+
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f);
+        scrollParams.topMargin = dp(6);
+        page.addView(scroll, scrollParams);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(content);
+
+        FrameLayout preview = new FrameLayout(this);
+        preview.setBackground(shape(0xff101e2a, COLOR_PANEL_EDGE, dp(1), dp(13)));
+        File imageFile = new File(new File(carsDirectory, selectedCar), selectedCar + "-preview.jpg");
+        if (imageFile.isFile() && imageFile.length() > 0) {
+            ImageView image = new ImageView(this);
+            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            image.setImageURI(Uri.fromFile(imageFile));
+            image.setColorFilter(paintColor(selectedCar), android.graphics.PorterDuff.Mode.MULTIPLY);
+            preview.addView(image, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        } else {
+            preview.addView(new VehiclePlaceholderView(), new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        }
+        LinearLayout.LayoutParams previewParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(145));
+        previewParams.bottomMargin = dp(8);
+        content.addView(preview, previewParams);
+
+        addPresetRow(content, selectedCar, "PAINT", "paint",
+            new String[] {"FACTORY", "MIDNIGHT BLUE", "CRIMSON", "SILVER", "GRAPHITE"});
+        addPresetRow(content, selectedCar, "WHEELS", "wheels",
+            new String[] {"STOCK", "SPOKE", "RALLY", "SPORT"});
+        addPresetRow(content, selectedCar, "WINDOW TINT", "tint",
+            new String[] {"CLEAR", "LIGHT SMOKE", "DARK SMOKE"});
+        addPresetRow(content, selectedCar, "SUSPENSION PRESET", "suspension",
+            new String[] {"ROAD", "SPORT", "TRACK"});
+
+        TextView disclaimer = text(
+            "These selections are saved per car and shown in the garage preview. The native vehicle mesh, " +
+            "materials and suspension physics are not modified yet.",
+            8, COLOR_MUTED, false);
+        LinearLayout.LayoutParams disclaimerParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        disclaimerParams.topMargin = dp(6);
+        content.addView(disclaimer, disclaimerParams);
+
+        Button done = primaryButton("DONE  /  RETURN TO GARAGE");
+        done.setOnClickListener(view -> transitionToPage("GARAGE"));
+        LinearLayout.LayoutParams doneParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(40));
+        doneParams.topMargin = dp(7);
+        page.addView(done, doneParams);
+        return page;
+    }
+
+    private int paintColor(String car) {
+        String paintName = preferences.getString("vehicle_" + car + "_paint", "FACTORY");
+        switch (paintName) {
+            case "MIDNIGHT BLUE": return 0xff7296c2;
+            case "CRIMSON": return 0xffcc6666;
+            case "SILVER": return 0xffd3dbe1;
+            case "GRAPHITE": return 0xff737e88;
+            default: return 0xffffffff;
+        }
+    }
+
+    private void addPresetRow(LinearLayout parent, String car, String label,
+                              String key, String[] options) {
+        LinearLayout section = new LinearLayout(this);
+        section.setOrientation(LinearLayout.VERTICAL);
+        section.addView(text(label, 8, COLOR_AQUA, true));
+        HorizontalScrollView scroll = new HorizontalScrollView(this);
+        scroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout choices = new LinearLayout(this);
+        choices.setOrientation(LinearLayout.HORIZONTAL);
+        String prefKey = "vehicle_" + car + "_" + key;
+        String selected = preferences.getString(prefKey, options[0]);
+        for (String option : options) {
+            Button choice = smallActionButton(option);
+            boolean active = option.equals(selected);
+            choice.setTextColor(active ? Color.WHITE : COLOR_MUTED);
+            choice.setBackground(shape(active ? 0xff355568 : 0xff172a38,
+                active ? COLOR_AQUA : COLOR_PANEL_EDGE, dp(1), dp(7)));
+            choice.setOnClickListener(view -> {
+                preferences.edit().putString(prefKey, option).apply();
+                render("CAR_CUSTOMIZE");
+            });
+            LinearLayout.LayoutParams choiceParams = new LinearLayout.LayoutParams(
+                dp(116), dp(34));
+            choiceParams.rightMargin = dp(6);
+            choices.addView(choice, choiceParams);
+        }
+        scroll.addView(choices, new HorizontalScrollView.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(38));
+        scrollParams.topMargin = dp(4);
+        section.addView(scroll, scrollParams);
+        LinearLayout.LayoutParams sectionParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sectionParams.bottomMargin = dp(7);
+        parent.addView(section, sectionParams);
     }
 
     private View buildMapPage() {
@@ -1044,7 +1494,7 @@ public final class FestivalHubActivity extends Activity {
     }
 
     private void moveFestivalTab(int direction) {
-        String[] tabs = {"HOME", "ARCADE", "SANDBOX", "GARAGE", "DEALERS", "MAP"};
+        String[] tabs = {"HOME", "ARCADE", "ACTIVITIES", "SANDBOX", "GARAGE", "DEALERS", "MAP", "SETTINGS"};
         int current = 0;
         for (int i = 0; i < tabs.length; i++) {
             if (tabs[i].equals(currentPage)) {
@@ -1059,6 +1509,14 @@ public final class FestivalHubActivity extends Activity {
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_ESCAPE) {
+            if ("CHARACTER".equals(currentPage) || "CUSTOMIZE".equals(currentPage)) {
+                render("SETTINGS");
+                return true;
+            }
+            if ("CAR_CUSTOMIZE".equals(currentPage)) {
+                transitionToPage("GARAGE");
+                return true;
+            }
             if (!"HOME".equals(currentPage)) {
                 render("HOME");
                 return true;
@@ -1077,6 +1535,14 @@ public final class FestivalHubActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if ("CHARACTER".equals(currentPage) || "CUSTOMIZE".equals(currentPage)) {
+            render("SETTINGS");
+            return;
+        }
+        if ("CAR_CUSTOMIZE".equals(currentPage)) {
+            transitionToPage("GARAGE");
+            return;
+        }
         if (!"HOME".equals(currentPage)) {
             render("HOME");
             return;
