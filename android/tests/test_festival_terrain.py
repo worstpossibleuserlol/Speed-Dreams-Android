@@ -10,6 +10,24 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 GENERATOR = ROOT / "tools/generate_festival_island.py"
 
 
+def read_object_vertices(lines, object_name):
+    marker = f'name "{object_name}"'
+    for index, line in enumerate(lines):
+        if line.strip() != marker:
+            continue
+        for cursor in range(index + 1, len(lines)):
+            candidate = lines[cursor].split()
+            if candidate and candidate[0] == "OBJECT":
+                break
+            if candidate and candidate[0] == "numvert":
+                count = int(candidate[1])
+                return [
+                    tuple(float(value) for value in lines[row].split())
+                    for row in range(cursor + 1, cursor + 1 + count)
+                ]
+    return []
+
+
 class FestivalTerrainTests(unittest.TestCase):
     def test_generated_island_is_a_real_relief_mesh_with_matching_road_xml(self):
         with tempfile.TemporaryDirectory(prefix="festival-island-") as temporary:
@@ -71,6 +89,21 @@ class FestivalTerrainTests(unittest.TestCase):
             self.assertIn('name "main-circuit-asphalt"', model.read_text(encoding="utf-8"))
             self.assertIn('name "forest-canopy"', model.read_text(encoding="utf-8"))
             self.assertIn('name "coastal-boulders"', model.read_text(encoding="utf-8"))
+
+            road_vertices = read_object_vertices(lines, "main-circuit-asphalt")
+            self.assertTrue(road_vertices)
+            self.assertAlmostEqual(
+                min(vertex[2] for vertex in road_vertices), 0.18, places=2,
+                msg="visible road must share the physics track's normalized Z origin",
+            )
+            self.assertGreater(
+                max(vertex[2] for vertex in road_vertices)
+                - min(vertex[2] for vertex in road_vertices),
+                35.0,
+                "the rendered road mesh must retain non-flat physics elevation",
+            )
+            terrain_vertices = read_object_vertices(lines, "terrain-grass")
+            self.assertGreater(len(terrain_vertices), 20_000)
 
             maximum_mesh_height = -1e9
             surface_count = 0

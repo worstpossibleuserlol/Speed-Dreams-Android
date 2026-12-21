@@ -1274,6 +1274,36 @@ public final class FestivalHubActivity extends Activity {
             return new float[] {sx, sy};
         }
 
+        private double baseRoadHeight(double distance) {
+            double phase = 2.0 * Math.PI * distance / 4500.0;
+            return 82.0 + 20.0 * Math.sin(2.0 * phase + 0.15)
+                + 10.0 * Math.sin(5.0 * phase + 0.4);
+        }
+
+        private double baseRoadGrade(double distance) {
+            double phase = 2.0 * Math.PI * distance / 4500.0;
+            return 20.0 * 2.0 * Math.PI * 2.0 / 4500.0
+                    * Math.cos(2.0 * phase + 0.15)
+                + 10.0 * 2.0 * Math.PI * 5.0 / 4500.0
+                    * Math.cos(5.0 * phase + 0.4);
+        }
+
+        /** Mirrors the cubic spline used by the generated Track v5 descriptor. */
+        private double segmentRoadElevation(double segmentStart, double segmentLength,
+                                            double localDistance) {
+            double t = Math.max(0.0, Math.min(1.0, localDistance / segmentLength));
+            double t2 = t * t;
+            double t3 = t2 * t;
+            double z0 = baseRoadHeight(segmentStart);
+            double z1 = baseRoadHeight(segmentStart + segmentLength);
+            double m0 = baseRoadGrade(segmentStart) * segmentLength;
+            double m1 = baseRoadGrade(segmentStart + segmentLength) * segmentLength;
+            return (2.0 * t3 - 3.0 * t2 + 1.0) * z0
+                + (t3 - 2.0 * t2 + t) * m0
+                + (-2.0 * t3 + 3.0 * t2) * z1
+                + (t3 - t2) * m1;
+        }
+
         private Path festivalRoute(float width, float height) {
             Path route = new Path();
             float x = 0.0f, y = 0.0f, heading = 0.0f;
@@ -1289,10 +1319,7 @@ public final class FestivalHubActivity extends Activity {
                         float along = length * j / steps;
                         float px = x + along * (float)Math.cos(heading);
                         float py = y + along * (float)Math.sin(heading);
-                        float ds = distance + along;
-                        float phase = (float)(2.0 * Math.PI * ds / 4500.0);
-                        double z = 82.0 + 20.0 * Math.sin(2.0 * phase + 0.15)
-                            + 10.0 * Math.sin(5.0 * phase + 0.4);
+                        double z = segmentRoadElevation(distance, length, along);
                         float[] point = project(px, py, z, width, height);
                         if (first) { route.moveTo(point[0], point[1]); first = false; }
                         else route.lineTo(point[0], point[1]);
@@ -1311,10 +1338,7 @@ public final class FestivalHubActivity extends Activity {
                         float angle = arc * j / steps;
                         float px = cx + radius * (float)Math.cos(start + angle);
                         float py = cy + radius * (float)Math.sin(start + angle);
-                        float ds = distance + radius * angle;
-                        float phase = (float)(2.0 * Math.PI * ds / 4500.0);
-                        double z = 82.0 + 20.0 * Math.sin(2.0 * phase + 0.15)
-                            + 10.0 * Math.sin(5.0 * phase + 0.4);
+                        double z = segmentRoadElevation(distance, radius * arc, radius * angle);
                         float[] point = project(px, py, z, width, height);
                         route.lineTo(point[0], point[1]);
                     }
@@ -1330,8 +1354,8 @@ public final class FestivalHubActivity extends Activity {
         }
 
         private void drawRelief(Canvas canvas, float width, float height) {
-            final int columns = 40;
-            final int rows = 44;
+            final int columns = 72;
+            final int rows = 78;
             final float minX = -1000.0f, maxX = 1700.0f;
             final float minY = -900.0f, maxY = 2000.0f;
             float dx = (maxX - minX) / columns;

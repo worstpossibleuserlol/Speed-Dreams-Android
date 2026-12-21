@@ -72,7 +72,11 @@ class FestivalHubTests(unittest.TestCase):
         self.assertIn("IslandMapView", self.hub)
         self.assertIn("terrainElevation(double x, double y)", self.hub)
         self.assertIn("drawRelief(Canvas canvas", self.hub)
+        self.assertIn("final int columns = 72", self.hub)
+        self.assertIn("final int rows = 78", self.hub)
         self.assertIn("festivalRoute(float width, float height)", self.hub)
+        self.assertIn("segmentRoadElevation(distance, length, along)", self.hub)
+        self.assertIn("segmentRoadElevation(distance, radius * arc, radius * angle)", self.hub)
         self.assertIn("onTouchEvent(android.view.MotionEvent event)", self.hub)
         self.assertIn("3D RELIEF PREVIEW", self.hub)
 

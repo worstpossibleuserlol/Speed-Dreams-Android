@@ -148,6 +148,22 @@ def discover_companion_maps(rows: list[dict[str, Any]], source_root: Path) -> No
             )
 
 
+def material_output_path(output: Path, row: dict[str, Any], source_path: str) -> Path:
+    """Return the canonical output path without duplicating the material folder."""
+    material = str(row["material"])
+    parts = PurePosixPath(source_path).parts
+    if parts and parts[0] == material:
+        parts = parts[1:]
+    if not parts or any(part in ("", ".", "..") for part in parts):
+        raise ValueError(f"unsafe material output path: {source_path}")
+    return output.joinpath(
+        "sd-enhanced",
+        str(row["vendor"]),
+        material,
+        *parts,
+    )
+
+
 def download_map(
     row: dict[str, Any],
     channel: str,
@@ -160,13 +176,7 @@ def download_map(
     if source_dir not in source_file.parents or not source_file.is_file():
         raise RuntimeError(f"material source file is missing or unsafe: {source_file}")
 
-    relative_path = PurePosixPath(source_path)
-    destination = output.joinpath(
-        "sd-enhanced",
-        str(row["vendor"]),
-        str(row["material"]),
-        *relative_path.parts,
-    )
+    destination = material_output_path(output, row, source_path)
     destination.parent.mkdir(parents=True, exist_ok=True)
 
     data = source_file.read_bytes()

@@ -33,8 +33,10 @@ SEGMENTS = (
 )
 TOTAL_LENGTH = sum(s[2] if s[1] == "str" else s[2] * s[3] for s in SEGMENTS)
 WORLD = (-1000.0, 1700.0, -900.0, 2000.0)
-GRID_X = 101
-GRID_Y = 109
+GRID_X = 161
+GRID_Y = 173
+SIDE_WIDTH = 12.0
+BORDER_WIDTH = 3.0
 ISLAND_CENTER = (350.0, 575.0)
 ISLAND_RADII = (1450.0, 1510.0)
 
@@ -61,6 +63,24 @@ def road_grade(distance: float) -> float:
     return (
         20.0 * 2.0 * math.pi * 2.0 / TOTAL_LENGTH * math.cos(2.0 * phase + 0.15)
         + 10.0 * 2.0 * math.pi * 5.0 / TOTAL_LENGTH * math.cos(5.0 * phase + 0.4)
+    )
+
+
+def segment_road_height(segment_start: float, segment_length: float,
+                        local_distance: float) -> float:
+    """Evaluate the cubic Hermite profile used by Speed Dreams Track v5."""
+    t = max(0.0, min(1.0, local_distance / segment_length))
+    t2 = t * t
+    t3 = t2 * t
+    z0 = road_height(segment_start)
+    z1 = road_height(segment_start + segment_length)
+    m0 = road_grade(segment_start) * segment_length
+    m1 = road_grade(segment_start + segment_length) * segment_length
+    return (
+        (2.0 * t3 - 3.0 * t2 + 1.0) * z0
+        + (t3 - 2.0 * t2 + t) * m0
+        + (-2.0 * t3 + 3.0 * t2) * z1
+        + (t3 - t2) * m1
     )
 
 
@@ -101,36 +121,43 @@ def raw_terrain_height(x: float, y: float) -> float:
     return max(1.5, base + sum(peaks) + rolling + shore_shelf)
 
 
-def build_route_samples(step: float = 4.0) -> list[tuple[float, float, float, float, float]]:
-    """Return (distance, x, y, heading, z) samples around the closed circuit."""
+def build_route_samples(step: float = TRACK_STEP) -> list[tuple[float, float, float, float, float]]:
+    """Return road samples at the subdivision length used by the physics track."""
     x, y, heading, distance = 0.0, 0.0, 0.0, 0.0
     samples: list[tuple[float, float, float, float, float]] = []
     for segment in SEGMENTS:
         if segment[1] == "str":
             length = float(segment[2])
-            count = max(2, int(math.ceil(length / step)))
-            for i in range(count):
+            count = max(2, int(length / step) + 1)
+            for i in range(count + 1):
                 along = length * i / count
+                if samples and i == 0:
+                    continue
                 px = x + along * math.cos(heading)
                 py = y + along * math.sin(heading)
                 ds = distance + along
-                samples.append((ds, px, py, heading, road_height(ds)))
+                z = segment_road_height(distance, length, along)
+                samples.append((ds, px, py, heading, z))
             x += length * math.cos(heading)
             y += length * math.sin(heading)
             distance += length
         else:
             radius, arc = float(segment[2]), float(segment[3])
             length = radius * arc
-            count = max(2, int(math.ceil(length / step)))
+            count = max(2, int(length / step) + 1)
             cx = x - radius * math.sin(heading)
             cy = y + radius * math.cos(heading)
             start_angle = heading - math.pi / 2.0
-            for i in range(count):
-                angle = arc * i / count
-                px = cx + radius * math.cos(start_angle + angle)
-                py = cy + radius * math.sin(start_angle + angle)
-                ds = distance + radius * angle
-                samples.append((ds, px, py, heading + angle, road_height(ds)))
+            for i in range(count + 1):
+                along_angle = arc * i / count
+                if samples and i == 0:
+                    continue
+                px = cx + radius * math.cos(start_angle + along_angle)
+                py = cy + radius * math.sin(start_angle + along_angle)
+                along = radius * along_angle
+                ds = distance + along
+                z = segment_road_height(distance, length, along)
+                samples.append((ds, px, py, heading + along_angle, z))
             end_angle = start_angle + arc
             x = cx + radius * math.cos(end_angle)
             y = cy + radius * math.sin(end_angle)
@@ -169,7 +196,8 @@ def terrain_height(x: float, y: float, route_samples) -> float:
                 t = max(0.0, min(1.0, ((x - a[1]) * dx + (y - a[2]) * dy) / denom))
             nearest_z = a[4] + t * (b[4] - a[4])
     if nearest < 35.0:
-        cut = nearest_z - 8.0 - (nearest / 35.0) * 3.0
+        # Keep the ground just below the road rather than carving a deep trench.
+        cut = nearest_z - 0.35 - (nearest / 35.0) * 0.65
         height = min(height, cut)
     return max(0.5, height)
 
@@ -371,29 +399,67 @@ def build_forest(route_samples, seed=6400):
             rocks_vertices, rocks_faces)
 
 
+def track_scene_origin(route_samples):
+    """Match the AC3D scene to the normalized coordinates used by trackv1."""
+    extent = ROAD_WIDTH / 2.0 + SIDE_WIDTH + BORDER_WIDTH
+    bounds = []
+    minimum_z = min(sample[4] for sample in route_samples)
+    for _, x, y, heading, _ in route_samples:
+        nx, ny = -math.sin(heading), math.cos(heading)
+        bounds.append((x - nx * extent, y - ny * extent))
+        bounds.append((x + nx * extent, y + ny * extent))
+    return (
+        min(point[0] for point in bounds),
+        min(point[1] for point in bounds),
+        minimum_z,
+    )
+
+
+def shift_vertices(vertices, origin):
+    ox, oy, oz = origin
+    return [(x - ox, y - oy, z - oz) for x, y, z in vertices]
+
+
 def write_ac3d(path: Path, route_samples):
     buckets = grid_mesh(route_samples)
     road, road_faces, edges, edge_faces = build_road_mesh(route_samples)
     (bark, bark_faces, foliage, foliage_faces, rocks, rocks_faces) = build_forest(route_samples)
+    origin = track_scene_origin(route_samples)
     children = []
     for key, material_index in (("grass", 0), ("rock", 1), ("sand", 2)):
         verts, faces, _ = buckets[key]
         if faces:
             texture = MATERIALS[material_index][2]
-            children.append(write_object("terrain-" + key, material_index, texture, verts, faces))
-    children.append(write_object("island-ocean", 7, None,
-        [(-3600, -3400, -22), (4300, -3400, -22),
-         (4300, 4500, -22), (-3600, 4500, -22)],
+            children.append(write_object(
+                "terrain-" + key, material_index, texture, shift_vertices(verts, origin), faces
+            ))
+    ocean = [
+        (-3600, -3400, -22), (4300, -3400, -22),
+        (4300, 4500, -22), (-3600, 4500, -22),
+    ]
+    children.append(write_object(
+        "island-ocean", 7, None, shift_vertices(ocean, origin),
         [((0, 1, 2), ((0, 0), (1, 0), (1, 1))),
-         ((0, 2, 3), ((0, 0), (1, 1), (0, 1)))]))
-    children.append(write_object("main-circuit-asphalt", 3, "asphalt.jpg", road, road_faces))
-    children.append(write_object("painted-road-edge", 4, None, edges, edge_faces))
+         ((0, 2, 3), ((0, 0), (1, 1), (0, 1)))]
+    ))
+    children.append(write_object(
+        "main-circuit-asphalt", 3, "asphalt.jpg", shift_vertices(road, origin), road_faces
+    ))
+    children.append(write_object(
+        "painted-road-edge", 4, None, shift_vertices(edges, origin), edge_faces
+    ))
     if bark_faces:
-        children.append(write_object("forest-trunks", 5, None, bark, bark_faces))
+        children.append(write_object(
+            "forest-trunks", 5, None, shift_vertices(bark, origin), bark_faces
+        ))
     if foliage_faces:
-        children.append(write_object("forest-canopy", 6, None, foliage, foliage_faces))
+        children.append(write_object(
+            "forest-canopy", 6, None, shift_vertices(foliage, origin), foliage_faces
+        ))
     if rocks_faces:
-        children.append(write_object("coastal-boulders", 8, None, rocks, rocks_faces))
+        children.append(write_object(
+            "coastal-boulders", 8, None, shift_vertices(rocks, origin), rocks_faces
+        ))
 
     lines = ["AC3Db"]
     for name, rgb, texture, _ in MATERIALS:
